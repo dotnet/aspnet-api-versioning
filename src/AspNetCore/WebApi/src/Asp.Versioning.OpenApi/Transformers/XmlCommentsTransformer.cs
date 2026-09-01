@@ -64,9 +64,10 @@ public class XmlCommentsTransformer : IOpenApiSchemaTransformer, IOpenApiOperati
             schema.Description = description;
         }
 
-        if ( schema.Example is null && ToJson( Documentation.GetExample( type ) ) is { } example )
+        if ( ToJson( Documentation.GetExample( type ) ) is { } example )
         {
-            schema.Example = example;
+            schema.Examples ??= [];
+            schema.Examples.Add( example );
         }
 
         // a schema is created once per type and the same instance is reused everywhere the type appears, including
@@ -314,11 +315,11 @@ public class XmlCommentsTransformer : IOpenApiSchemaTransformer, IOpenApiOperati
             member.Description = description;
         }
 
-        // Examples is null by default and is not written to OpenAPI 3.0 documents, whereas Example is always written
-        if ( member is OpenApiSchema { Example: null, Examples: not { Count: > 0 } } schema
+        // Examples is null by default and is written as the singular form in OpenAPI 3.0 documents
+        if ( member is OpenApiSchema { Examples: not { Count: > 0 } } schema
              && ToJson( Documentation.GetExample( property ), schema.Type ) is { } example )
         {
-            schema.Example = example;
+            schema.Examples = [example];
         }
     }
 

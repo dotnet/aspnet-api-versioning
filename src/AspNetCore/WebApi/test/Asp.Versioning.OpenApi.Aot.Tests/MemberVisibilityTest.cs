@@ -84,7 +84,7 @@ public class MemberVisibilityTest
         var app = builder.Build();
 
         map( app.NewVersionedApi( "Catalog" ).MapGroup( "/catalog" ).HasApiVersion( 1.0 ).HasApiVersion( 2.0 ) );
-        app.MapOpenApi().WithDocumentPerVersion();
+        app.MapOpenApi();
 
         return app;
     }

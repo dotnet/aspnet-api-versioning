@@ -57,7 +57,7 @@ public class UnboundRouteParameterTest
         var app = builder.Build();
 
         app.MapControllers();
-        app.MapOpenApi().WithDocumentPerVersion();
+        app.MapOpenApi();
 
         return app;
     }

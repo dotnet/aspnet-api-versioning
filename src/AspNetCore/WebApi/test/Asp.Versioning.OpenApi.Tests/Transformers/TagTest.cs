@@ -283,7 +283,7 @@ public class TagTest
         var app = builder.Build();
 
         map( app );
-        app.MapOpenApi().WithDocumentPerVersion();
+        app.MapOpenApi();
         await app.StartAsync( TestContext.Current.CancellationToken );
 
         return app;

@@ -37,7 +37,7 @@ public class VersionedOpenApiOptionsFactoryTest
 
             app.NewVersionedApi( "One" ).MapGroup( "/one" ).HasApiVersion( 1.0 ).MapGet( "{id:int}", MinimalApi.Get );
             app.NewVersionedApi( "Two" ).MapGroup( "/two" ).HasApiVersion( 2.0 ).MapGet( "{id:int}", MinimalApi.Get );
-            app.MapOpenApi().WithDocumentPerVersion();
+            app.MapOpenApi();
 
             await app.StartAsync( cancellationToken );
 

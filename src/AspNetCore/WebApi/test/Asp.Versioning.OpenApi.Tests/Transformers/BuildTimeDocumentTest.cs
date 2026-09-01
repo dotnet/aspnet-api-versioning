@@ -84,7 +84,7 @@ public class BuildTimeDocumentTest
 
         var app = builder.Build();
 
-        app.MapOpenApi().WithDocumentPerVersion();
+        app.MapOpenApi();
         app.NewVersionedApi().MapGet( "/test", () => "test" ).HasApiVersion( 1.0 );
 
         await app.StartAsync( TestContext.Current.CancellationToken );

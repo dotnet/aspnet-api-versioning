@@ -15,6 +15,7 @@ public class PropertyExampleTest
     [Theory]
     [InlineData( OpenApiSpecVersion.OpenApi3_0 )]
     [InlineData( OpenApiSpecVersion.OpenApi3_1 )]
+    [InlineData( OpenApiSpecVersion.OpenApi3_2 )]
     public async Task property_examples_should_be_included_in_document( OpenApiSpecVersion version )
     {
         // arrange
@@ -31,12 +32,12 @@ public class PropertyExampleTest
         // assert
         var properties = PropertiesOf( document );
 
-        ExampleOf( properties, "text" ).Should().Be( "\"John Doe\"" );
-        ExampleOf( properties, "postalCode" ).Should().Be( "\"98052\"" );
-        ExampleOf( properties, "number" ).Should().Be( "42" );
-        properties["quoted"]!["example"]!.GetValue<string>().Should().Be( "say \"hi\"" );
-        properties["path"]!["example"]!.GetValue<string>().Should().Be( @"C:\temp" );
-        properties["none"]!["example"].Should().BeNull();
+        ExampleOf( properties, "text", version )!.ToJsonString().Should().Be( "\"John Doe\"" );
+        ExampleOf( properties, "postalCode", version )!.ToJsonString().Should().Be( "\"98052\"" );
+        ExampleOf( properties, "number", version )!.ToJsonString().Should().Be( "42" );
+        ExampleOf( properties, "quoted", version )!.GetValue<string>().Should().Be( "say \"hi\"" );
+        ExampleOf( properties, "path", version )!.GetValue<string>().Should().Be( @"C:\temp" );
+        ExampleOf( properties, "none", version ).Should().BeNull();
     }
 
     [Fact]
@@ -64,8 +65,11 @@ public class PropertyExampleTest
     private static JsonNode PropertiesOf( JsonNode document ) =>
         document!["components"]!["schemas"]![nameof( Exemplified )]!["properties"]!;
 
-    private static string ExampleOf( JsonNode properties, string name ) =>
-        properties[name]!["example"]?.ToJsonString();
+    // only the singular form exists in OpenAPI 3.0
+    private static JsonNode ExampleOf( JsonNode properties, string name, OpenApiSpecVersion version ) =>
+        version == OpenApiSpecVersion.OpenApi3_0
+        ? properties[name]!["example"]
+        : properties[name]!["examples"]?[0];
 
     private static WebApplication NewApplication( OpenApiSpecVersion version )
     {
@@ -84,7 +88,7 @@ public class PropertyExampleTest
         app.NewVersionedApi( "Test" )
            .MapGet( "/test", () => new Exemplified() )
            .HasApiVersion( 1.0 );
-        app.MapOpenApi().WithDocumentPerVersion();
+        app.MapOpenApi();
 
         return app;
     }

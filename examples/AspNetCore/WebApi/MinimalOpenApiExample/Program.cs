@@ -70,7 +70,7 @@ app.MapPeople().ToV1().ToV2().ToV3();
 
 if ( app.Environment.IsDevelopment() )
 {
-    app.MapOpenApi().WithDocumentPerVersion();
+    app.MapOpenApi();
     app.MapScalarApiReference(
         options =>
         {
