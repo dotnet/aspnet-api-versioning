@@ -30,8 +30,8 @@ These additional settings control the text and format to be included in the `des
 The `OpenApiDocumentDescriptionOptions` provide the following configuration settings:
 
 - [HidePolicyLinks](#hide-policy-links)
-- [DeprecationNotice](#deprecation-notice)
-- [SunsetNotice](#sunset-notice)
+- [DeprecationNotice](#deprecation)
+- [SunsetNotice](#sunset)
 
 ### Hide Policy Links
 
