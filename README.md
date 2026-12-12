@@ -149,7 +149,7 @@ For more information see the [.NET Foundation Code of Conduct](https://dotnetfou
 
 ## License
 
-This project is licensed under the [MIT](LICENSE.TXT) license.
+This project is licensed under the [MIT](LICENSE.txt) license.
 
 ## .NET Foundation
 
