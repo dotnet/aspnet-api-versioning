@@ -14,6 +14,7 @@ internal sealed class ODataBatchPathMapping
     private readonly (TemplateMatcher, ODataBatchHandler, ApiVersion)[] mappings;
     private readonly IApiVersionSelector selector;
     private int count;
+    private string[]? rootSegments;
 
     internal ODataBatchPathMapping( int capacity, IApiVersionSelector selector )
     {
@@ -30,6 +31,44 @@ internal sealed class ODataBatchPathMapping
 
         handler.PrefixName = prefixName;
         mappings[count++] = (matcher, handler, version);
+        UpdateServiceRoot( prefixName );
+    }
+
+    // the OData service root is validated against every batch sub-request. a batch can span multiple api
+    // versions, so the root is the longest shared run of literal segments among all route prefixes
+    // (e.g. 'api' and 'v{version:apiVersion}' => '', 'api/v1' and 'api/v{version:apiVersion}' => 'api')
+    private string ServiceRoot => rootSegments is null ? string.Empty : string.Join( '/', rootSegments );
+
+    private void UpdateServiceRoot( string prefixName )
+    {
+        var literals = new List<string>();
+
+        foreach ( var segment in prefixName.Trim( '/' ).Split( '/', StringSplitOptions.RemoveEmptyEntries ) )
+        {
+            if ( segment.Contains( '{', StringComparison.Ordinal ) )
+            {
+                break;
+            }
+
+            literals.Add( segment );
+        }
+
+        if ( rootSegments is null )
+        {
+            rootSegments = [.. literals];
+            return;
+        }
+
+        var length = 0;
+
+        while ( length < rootSegments.Length &&
+                length < literals.Count &&
+                string.Equals( rootSegments[length], literals[length], StringComparison.OrdinalIgnoreCase ) )
+        {
+            length++;
+        }
+
+        rootSegments = rootSegments[..length];
     }
 
     public bool TryGetHandler( HttpContext context, [NotNullWhen( true )] out ODataBatchHandler? batchHandler )
@@ -118,6 +157,7 @@ internal sealed class ODataBatchPathMapping
             }
 
             MergeRouteData( context, routeData );
+            context.ODataFeature().RoutePrefix = ServiceRoot;
             return handler;
         }
 
@@ -141,6 +181,7 @@ internal sealed class ODataBatchPathMapping
         routeData.Clear();
         matcher.TryMatch( context.Request.Path, routeData );
         MergeRouteData( context, routeData );
+        context.ODataFeature().RoutePrefix = ServiceRoot;
 
         // it's important that the resolved api version be set here to ensure the correct
         // ODataOptions are resolved by ODataBatchHandler when executed
