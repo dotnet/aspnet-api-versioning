@@ -4,6 +4,7 @@ namespace Asp.Versioning.OData.Batch;
 
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.OData.Batch;
+using Microsoft.AspNetCore.OData.Extensions;
 
 /// <summary>
 /// Represents a versioned OData batch handler.
@@ -11,6 +12,21 @@ using Microsoft.AspNetCore.OData.Batch;
 [CLSCompliant( false )]
 public class VersionedODataBatchHandler : DefaultODataBatchHandler
 {
+    /// <inheritdoc />
+    public override Uri GetBaseUri( HttpRequest request )
+    {
+        ArgumentNullException.ThrowIfNull( request );
+
+        // the base implementation replaces the service root with the route template (e.g. v{version:apiVersion}),
+        // which then fails sub-request validation. restore the root resolved by the batch path mapping.
+        var feature = request.ODataFeature();
+        var root = feature.RoutePrefix;
+        var baseUri = base.GetBaseUri( request );
+
+        feature.RoutePrefix = root;
+        return baseUri;
+    }
+
     /// <inheritdoc />
     public override async Task ProcessBatchAsync( HttpContext context, RequestDelegate nextHandler )
     {
