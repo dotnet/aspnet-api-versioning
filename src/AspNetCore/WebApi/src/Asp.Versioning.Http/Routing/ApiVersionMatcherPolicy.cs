@@ -25,6 +25,7 @@ public sealed partial class ApiVersionMatcherPolicy : MatcherPolicy, IEndpointSe
     private readonly IApiVersionParser apiVersionParser;
     private readonly ApiVersionCollator collator;
     private readonly ILogger logger;
+    private RejectionEdges? rejectionEdges;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="ApiVersionMatcherPolicy"/> class.
@@ -108,7 +109,7 @@ public sealed partial class ApiVersionMatcherPolicy : MatcherPolicy, IEndpointSe
         ArgumentNullException.ThrowIfNull( edges );
 
         var rejection = new RouteDestination( exitDestination );
-        var capacity = edges.Count - EdgeBuilder.NumberOfRejectionEndpoints;
+        var capacity = edges.Count - RejectionEdges.Count;
         var destinations = new Dictionary<ApiVersion, int>( capacity );
         var source = ApiVersionSource;
         var supported = default( SortedSet<ApiVersion> );
@@ -178,7 +179,8 @@ public sealed partial class ApiVersionMatcherPolicy : MatcherPolicy, IEndpointSe
         ArgumentNullException.ThrowIfNull( endpoints );
 
         var capacity = endpoints.Count;
-        var builder = new EdgeBuilder( capacity, ApiVersionSource, Options, logger );
+        var options = Options;
+        var builder = new EdgeBuilder( capacity, options.ApiVersionReader, options, GetRejectionEdges( options ) );
         var versions = new SortedSet<ApiVersion>();
         var neutralEndpoints = default( List<(RouteEndpoint, ApiVersionMetadata)> );
         var versionedEndpoints = new (RouteEndpoint, ApiVersionModel, ApiVersionMetadata)[capacity];
@@ -243,6 +245,21 @@ public sealed partial class ApiVersionMatcherPolicy : MatcherPolicy, IEndpointSe
         }
 
         return builder.Build();
+    }
+
+    // the options are not expected to change, but nothing prevents IOptions<T> from being replaced with an
+    // implementation that does. this is intentionally not synchronized; the worst possible outcome is that
+    // route tables built at the same time each have their own, equivalent edges
+    private RejectionEdges GetRejectionEdges( ApiVersioningOptions currentOptions )
+    {
+        var current = rejectionEdges;
+
+        if ( current is null || !current.IsFor( currentOptions ) )
+        {
+            rejectionEdges = current = new( currentOptions, logger );
+        }
+
+        return current;
     }
 
     [MethodImpl( MethodImplOptions.AggressiveInlining )]
