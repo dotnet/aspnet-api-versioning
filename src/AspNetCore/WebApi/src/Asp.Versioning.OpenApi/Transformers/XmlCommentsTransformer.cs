@@ -176,7 +176,8 @@ public class XmlCommentsTransformer : IOpenApiSchemaTransformer, IOpenApiOperati
                     continue;
                 }
 
-                var name = arg.ParameterDescriptor.Name;
+                // MVC does not provide a descriptor for a route parameter that the action does not bind
+                var name = arg.ParameterDescriptor?.Name ?? arg.Name;
 
                 if ( string.IsNullOrEmpty( parameter.Description ) )
                 {
