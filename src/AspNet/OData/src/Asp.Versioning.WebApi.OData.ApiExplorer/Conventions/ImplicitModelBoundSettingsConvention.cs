@@ -26,6 +26,6 @@ public partial class ImplicitModelBoundSettingsConvention : IModelConfiguration,
             type = itemType;
         }
 
-        types.Add( type! );
+        AddType( type! );
     }
 }

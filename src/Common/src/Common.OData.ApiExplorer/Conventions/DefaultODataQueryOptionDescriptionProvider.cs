@@ -33,7 +33,6 @@ using Fmt = Asp.Versioning.Format;
 public class DefaultODataQueryOptionDescriptionProvider : IODataQueryOptionDescriptionProvider
 {
     private const char Space = ' ';
-    private StringBuilder? sharedBuilder;
 
     /// <inheritdoc />
     public virtual string Describe( AllowedQueryOptions queryOption, ODataQueryOptionDescriptionContext context )
@@ -116,7 +115,7 @@ public class DefaultODataQueryOptionDescriptionProvider : IODataQueryOptionDescr
             return ODataExpSR.ExpandQueryOptionDesc;
         }
 
-        var description = GetOrCreateBuilder().Append( ODataExpSR.ExpandQueryOptionDesc );
+        var description = new StringBuilder().Append( ODataExpSR.ExpandQueryOptionDesc );
 
         if ( hasMaxExpansionDepth )
         {
@@ -150,7 +149,7 @@ public class DefaultODataQueryOptionDescriptionProvider : IODataQueryOptionDescr
             return ODataExpSR.SelectQueryOptionDesc;
         }
 
-        return GetOrCreateBuilder()
+        return new StringBuilder()
                 .Append( ODataExpSR.SelectQueryOptionDesc )
                 .Append( Space )
                 .AppendFormat(
@@ -177,7 +176,7 @@ public class DefaultODataQueryOptionDescriptionProvider : IODataQueryOptionDescr
             return ODataExpSR.OrderByQueryOptionDesc;
         }
 
-        var description = GetOrCreateBuilder().Append( ODataExpSR.OrderByQueryOptionDesc );
+        var description = new StringBuilder().Append( ODataExpSR.OrderByQueryOptionDesc );
 
         if ( hasMaxOrderByNodeCount )
         {
@@ -211,7 +210,7 @@ public class DefaultODataQueryOptionDescriptionProvider : IODataQueryOptionDescr
             return ODataExpSR.TopQueryOptionDesc;
         }
 
-        return GetOrCreateBuilder()
+        return new StringBuilder()
                 .Append( ODataExpSR.TopQueryOptionDesc )
                 .Append( Space )
                 .AppendFormat( CurrentCulture, Fmt.MaxValueDesc, context.MaxTop )
@@ -232,7 +231,7 @@ public class DefaultODataQueryOptionDescriptionProvider : IODataQueryOptionDescr
             return ODataExpSR.SkipQueryOptionDesc;
         }
 
-        return GetOrCreateBuilder()
+        return new StringBuilder()
                 .Append( ODataExpSR.SkipQueryOptionDesc )
                 .Append( Space )
                 .AppendFormat( CurrentCulture, Fmt.MaxValueDesc, context.MaxSkip )
@@ -366,19 +365,5 @@ public class DefaultODataQueryOptionDescriptionProvider : IODataQueryOptionDescr
         {
             yield return "mod";
         }
-    }
-
-    private StringBuilder GetOrCreateBuilder()
-    {
-        if ( sharedBuilder == null )
-        {
-            sharedBuilder = new();
-        }
-        else
-        {
-            sharedBuilder.Clear();
-        }
-
-        return sharedBuilder;
     }
 }
