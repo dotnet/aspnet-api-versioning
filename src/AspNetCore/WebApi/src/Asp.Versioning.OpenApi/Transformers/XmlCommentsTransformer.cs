@@ -244,6 +244,13 @@ public class XmlCommentsTransformer : IOpenApiSchemaTransformer, IOpenApiOperati
                 reference.Reference.Description = summary;
             }
 
+            // OpenAPI 3.1 only allows the plural form alongside a reference
+            if ( reference.Reference.Examples is not { Count: > 0 }
+                 && ToJson( Documentation.GetExample( property ) ) is { } referenceExample )
+            {
+                reference.Reference.Examples = [referenceExample];
+            }
+
             return;
         }
 
@@ -253,11 +260,11 @@ public class XmlCommentsTransformer : IOpenApiSchemaTransformer, IOpenApiOperati
             member.Description = description;
         }
 
-        if ( member.Example is null
-             && member.Examples is not null
-             && ToJson( Documentation.GetExample( property ) ) is { } example )
+        // Examples is null by default and is not written to OpenAPI 3.0 documents, whereas Example is always written
+        if ( member is OpenApiSchema { Example: null, Examples: not { Count: > 0 } } schema
+             && ToJson( Documentation.GetExample( property ), schema.Type ) is { } example )
         {
-            member.Examples.Add( example );
+            schema.Example = example;
         }
     }
 
@@ -300,25 +307,36 @@ public class XmlCommentsTransformer : IOpenApiSchemaTransformer, IOpenApiOperati
         return false;
     }
 
-    private static JsonNode? ToJson( string? example )
+    private static JsonNode? ToJson( string? example, JsonSchemaType? type = default )
     {
         if ( string.IsNullOrEmpty( example ) )
         {
             return default;
         }
 
+        JsonNode? json;
+
         try
         {
-            return JsonNode.Parse( example );
+            json = JsonNode.Parse( example );
         }
         catch ( JsonException )
         {
-            return JsonNode.Parse( $"\"{example}\"" );
+            return JsonValue.Create( example );
         }
+
+        // text can also be valid JSON of another type; for example, a postal code
+        if ( json is not null
+             && ( type & ~JsonSchemaType.Null ) == JsonSchemaType.String
+             && json.GetValueKind() != JsonValueKind.String )
+        {
+            return JsonValue.Create( example );
+        }
+
+        return json;
     }
 
-    // the same schema is reached once per use, so a schema is only described the first time it is visited.
-    // describing it again would append a duplicate example
+    // the same schema is reached once per use, so a schema is only described the first time it is visited
     private sealed class SchemaVisitor( Action<OpenApiSchema> describe ) : OpenApiVisitorBase
     {
         private readonly HashSet<object> visited = new( ReferenceEqualityComparer.Instance );
