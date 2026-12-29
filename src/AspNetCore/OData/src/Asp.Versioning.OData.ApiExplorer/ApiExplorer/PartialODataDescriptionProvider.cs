@@ -98,26 +98,39 @@ public class PartialODataDescriptionProvider : IApiDescriptionProvider
         }
 
         var models = ModelBuilder.GetEdmModels();
+        var metadata = new ODataRoutingMetadata[models.Count];
 
         for ( var i = 0; i < models.Count; i++ )
         {
             var model = models[i];
-            var version = model.ApiVersion;
             var odata = odataOptionsFactory.Create( Opts.DefaultName );
 
             odata.AddRouteComponents( model );
+            metadata[i] = ODataMetadata.New( model );
+        }
 
-            for ( var j = 0; j < results.Length; j++ )
+        for ( var i = 0; i < results.Length; i++ )
+        {
+            AddMetadata( results[i].ActionDescriptor, metadata );
+        }
+    }
+
+    // action descriptors are shared and can be read by another thread. replace the metadata
+    // instead of changing it so that a reader sees all of the metadata or none of it
+    private static void AddMetadata( ActionDescriptor action, ODataRoutingMetadata[] metadata )
+    {
+        var apiVersionMetadata = action.ApiVersionMetadata;
+        var endpointMetadata = new List<object>( action.EndpointMetadata );
+
+        for ( var i = 0; i < metadata.Length; i++ )
+        {
+            if ( metadata[i].Model.ApiVersion is { } version && apiVersionMetadata.IsMappedTo( version ) )
             {
-                var result = results[j];
-                var metadata = result.ActionDescriptor.ApiVersionMetadata;
-
-                if ( metadata.IsMappedTo( version ) )
-                {
-                    result.ActionDescriptor.EndpointMetadata.Add( ODataMetadata.New( model ) );
-                }
+                endpointMetadata.Add( metadata[i] );
             }
         }
+
+        action.EndpointMetadata = endpointMetadata;
     }
 
     /// <inheritdoc />

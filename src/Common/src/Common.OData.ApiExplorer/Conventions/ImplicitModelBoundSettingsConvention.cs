@@ -17,6 +17,12 @@ using System.Buffers;
 /// </summary>
 public sealed partial class ImplicitModelBoundSettingsConvention : IModelConfiguration, IODataQueryOptionsConvention
 {
+    // the same instance is shared by every exploration of an application, which can happen concurrently
+#if NETFRAMEWORK
+    private readonly object syncRoot = new();
+#else
+    private readonly Lock syncRoot = new();
+#endif
     private readonly HashSet<Type> types = [];
 
     /// <inheritdoc />
@@ -24,19 +30,28 @@ public sealed partial class ImplicitModelBoundSettingsConvention : IModelConfigu
     {
         ArgumentNullException.ThrowIfNull( builder );
 
-        if ( types.Count == 0 )
-        {
-            return;
-        }
+        Type[] implicitTypes;
 
-        if ( GetExistingTypes( builder ) is HashSet<Type> existingTypes )
+        lock ( syncRoot )
         {
-            types.ExceptWith( existingTypes );
-        }
+            if ( types.Count == 0 )
+            {
+                return;
+            }
 
-        if ( types.Count == 0 )
-        {
-            return;
+            if ( GetExistingTypes( builder ) is HashSet<Type> existingTypes )
+            {
+                types.ExceptWith( existingTypes );
+            }
+
+            if ( types.Count == 0 )
+            {
+                return;
+            }
+
+            // the registration can be deferred until after the lock is released. use a snapshot so that it
+            // does not observe the types that are added or removed by another thread in the meantime
+            implicitTypes = [.. types];
         }
 
         // model configurations are applied unordered, which could matter.
@@ -44,11 +59,19 @@ public sealed partial class ImplicitModelBoundSettingsConvention : IModelConfigu
         // configurations have been applied, if possible
         if ( builder is ODataConventionModelBuilder modelBuilder )
         {
-            modelBuilder.OnModelCreating += OnModelCreating;
+            modelBuilder.OnModelCreating += builder => AddComplexTypes( builder, implicitTypes );
         }
         else
         {
-            OnModelCreating( builder );
+            AddComplexTypes( builder, implicitTypes );
+        }
+    }
+
+    private void AddType( Type type )
+    {
+        lock ( syncRoot )
+        {
+            types.Add( type );
         }
     }
 
@@ -106,11 +129,11 @@ public sealed partial class ImplicitModelBoundSettingsConvention : IModelConfigu
         return types;
     }
 
-    private void OnModelCreating( ODataModelBuilder builder )
+    private static void AddComplexTypes( ODataModelBuilder builder, Type[] types )
     {
-        foreach ( var type in types )
+        for ( var i = 0; i < types.Length; i++ )
         {
-            builder.AddComplexType( type );
+            builder.AddComplexType( types[i] );
         }
     }
 }

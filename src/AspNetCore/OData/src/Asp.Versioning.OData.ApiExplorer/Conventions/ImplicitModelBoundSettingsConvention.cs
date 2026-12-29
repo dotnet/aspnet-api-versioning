@@ -38,7 +38,7 @@ public partial class ImplicitModelBoundSettingsConvention
 
             if ( type != null )
             {
-                types.Add( type );
+                AddType( type );
             }
         }
     }
