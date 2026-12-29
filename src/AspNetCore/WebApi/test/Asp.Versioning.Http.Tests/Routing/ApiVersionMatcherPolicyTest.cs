@@ -250,6 +250,64 @@ public class ApiVersionMatcherPolicyTest
     }
 
     [Fact]
+    public void get_edges_should_share_client_error_endpoints()
+    {
+        // arrange
+        var policy = NewApiVersionMatcherPolicy();
+
+        // act
+        var first = ClientErrorsOf( policy.GetEdges( [NewVersionedEndpoint( "a" )] ) );
+        var second = ClientErrorsOf( policy.GetEdges( [NewVersionedEndpoint( "b" )] ) );
+
+        // assert
+        first.Should().HaveCount( 6 );
+        second.Should().Equal( first, ReferenceEquals );
+    }
+
+    [Fact]
+    public void get_edges_should_not_add_unversioned_endpoint_to_shared_client_errors()
+    {
+        // arrange
+        var policy = NewApiVersionMatcherPolicy();
+        var unversioned = new RouteEndpointBuilder( Limbo, RoutePatternFactory.Parse( "b" ), 0 ).Build();
+        var expected = ClientErrorsOf( policy.GetEdges( [NewVersionedEndpoint( "a" )] ) );
+
+        // act
+        var mixed = policy.GetEdges( [NewVersionedEndpoint( "{b}" ), unversioned] );
+        var edges = policy.GetEdges( [NewVersionedEndpoint( "c" )] );
+
+        // assert
+        mixed.Should().OnlyContain( edge => edge.Endpoints.Contains( unversioned ) );
+        edges.Should().NotContain( edge => edge.Endpoints.Contains( unversioned ) );
+        ClientErrorsOf( edges ).Should().Equal( expected, ReferenceEquals );
+    }
+
+    [Fact]
+    public void get_edges_should_use_new_client_error_endpoints_when_options_change()
+    {
+        // arrange
+        var options = new Mock<IOptions<ApiVersioningOptions>>();
+        var policy = new ApiVersionMatcherPolicy(
+            ApiVersionParser.Default,
+            [],
+            options.Object,
+            Mock.Of<ILogger<ApiVersionMatcherPolicy>>() );
+
+        options.Setup( o => o.Value ).Returns( new ApiVersioningOptions() );
+
+        var before = ClientErrorsOf( policy.GetEdges( [NewVersionedEndpoint( "a" )] ) );
+
+        options.Setup( o => o.Value ).Returns( new ApiVersioningOptions() { UnsupportedApiVersionStatusCode = 404 } );
+
+        // act
+        var after = ClientErrorsOf( policy.GetEdges( [NewVersionedEndpoint( "a" )] ) );
+
+        // assert
+        after.Should().NotIntersectWith( before );
+        after.Should().Contain( endpoint => endpoint.DisplayName == "404 Unsupported API Version" );
+    }
+
+    [Fact]
     public void build_jump_table_should_exit_to_unversioned_endpoints()
     {
         // arrange
@@ -405,4 +463,21 @@ public class ApiVersionMatcherPolicyTest
 
         return httpContext.Object;
     }
+
+    private static RouteEndpoint NewVersionedEndpoint( string template )
+    {
+        var model = new ApiVersionModel( new ApiVersion( 1, 0 ) );
+        var builder = new RouteEndpointBuilder( Limbo, RoutePatternFactory.Parse( template ), 0 )
+        {
+            Metadata = { new ApiVersionMetadata( model, model ) },
+        };
+
+        return (RouteEndpoint) builder.Build();
+    }
+
+    private static Endpoint[] ClientErrorsOf( IReadOnlyList<PolicyNodeEdge> edges ) =>
+    [
+        .. edges.SelectMany( edge => edge.Endpoints )
+                .Where( endpoint => endpoint is RouteEndpoint { Order: int.MaxValue } ),
+    ];
 }

@@ -6,15 +6,13 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.Routing.Matching;
 using Microsoft.AspNetCore.Routing.Patterns;
-using Microsoft.Extensions.Logging;
 
 internal sealed class EdgeBuilder
 {
-    private const int RejectionEndpointCapacity = NumberOfRejectionEndpoints + 1;
-    internal const int NumberOfRejectionEndpoints = 6;
     private readonly bool versionsByUrl;
     private readonly bool unspecifiedAllowed;
     private readonly string constraintName;
+    private readonly RejectionEdges rejections;
     private readonly HashSet<EdgeKey> keys;
     private readonly Dictionary<EdgeKey, List<Endpoint>> edges;
     private readonly HashSet<RoutePattern> routePatterns = new( new RoutePatternComparer() );
@@ -25,34 +23,39 @@ internal sealed class EdgeBuilder
         int capacity,
         IApiVersionParameterSource source,
         ApiVersioningOptions options,
-        ILogger logger )
+        RejectionEdges rejections )
     {
+        this.rejections = rejections;
         versionsByUrl = source.VersionsByUrl();
         unspecifiedAllowed = options.AssumeDefaultVersionWhenUnspecified;
         constraintName = options.RouteConstraintName;
         keys = new( capacity + 1 );
-        edges = new( capacity + RejectionEndpointCapacity )
-        {
-            [EdgeKey.Malformed] = [MalformedApiVersionEndpoint.New( logger, options )],
-            [EdgeKey.Ambiguous] = [AmbiguousApiVersionEndpoint.New( logger )],
-            [EdgeKey.Unspecified] = [UnspecifiedApiVersionEndpoint.New( logger, options )],
-            [EdgeKey.Unsupported] = [UnsupportedApiVersionEndpoint.New( options )],
-            [EdgeKey.UnsupportedMediaType] = [UnsupportedMediaTypeEndpoint.New( options )],
-            [EdgeKey.NotAcceptable] = [NotAcceptableEndpoint.New( options )],
-        };
+        edges = new( capacity + 1 );
     }
 
     public IReadOnlyList<PolicyNodeEdge> Build()
     {
         routePatterns.TrimExcess();
 
-        if ( unversioned is not null )
+        var results = new List<PolicyNodeEdge>( RejectionEdges.Count + edges.Count + 1 );
+
+        if ( unversioned is null )
+        {
+            results.AddRange( rejections.Items );
+        }
+        else
         {
             // an endpoint without ApiVersionMetadata is not versioned and must never have an API versioning policy
             // enforced against it. the endpoints of an edge become the candidates of the destination it jumps to,
             // which means an endpoint that is omitted from an edge is unreachable. carry the unversioned endpoints
             // into every edge so they remain a candidate for any destination the jump table can select. a client error
             // endpoint always sorts last, so an unversioned endpoint that matches will be selected ahead of it
+            foreach ( var edge in rejections.Items )
+            {
+                // the rejection edges are shared and must not be changed
+                results.Add( new( edge.State, [.. edge.Endpoints, .. unversioned] ) );
+            }
+
             foreach ( var endpoints in edges.Values )
             {
                 endpoints.AddRange( unversioned );
@@ -63,7 +66,12 @@ internal sealed class EdgeBuilder
             edges.Add( EdgeKey.Unversioned, [.. unversioned] );
         }
 
-        return [.. edges.Select( edge => new PolicyNodeEdge( edge.Key, edge.Value ) )];
+        foreach ( var (key, endpoints) in edges )
+        {
+            results.Add( new( key, endpoints ) );
+        }
+
+        return results;
     }
 
     public void AddUnversioned( Endpoint endpoint ) => ( unversioned ??= [] ).Add( endpoint );
