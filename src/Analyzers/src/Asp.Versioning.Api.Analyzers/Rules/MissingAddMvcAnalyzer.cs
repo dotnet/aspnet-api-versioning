@@ -20,8 +20,13 @@ using static Microsoft.CodeAnalysis.Diagnostics.GeneratedCodeAnalysisFlags;
 public sealed class MissingAddMvcAnalyzer : DiagnosticAnalyzer
 {
     private const string AddControllers = nameof( AddControllers );
+    private const string AddControllersWithViews = nameof( AddControllersWithViews );
     private const string AddMvcCore = nameof( AddMvcCore );
     private const string AddMvc = nameof( AddMvc );
+    private const string AddApiExplorer = nameof( AddApiExplorer );
+    private const string AddOData = nameof( AddOData );
+    private const string AddODataApiExplorer = nameof( AddODataApiExplorer );
+    private const string AddOpenApi = nameof( AddOpenApi );
     private const string AddApiVersioning = nameof( AddApiVersioning );
     private const string MvcServiceCollectionExtensions =
         "Microsoft.Extensions.DependencyInjection.MvcServiceCollectionExtensions";
@@ -94,11 +99,16 @@ public sealed class MissingAddMvcAnalyzer : DiagnosticAnalyzer
 
             switch ( method.Name )
             {
-                case AddControllers when declaringType == MvcServiceCollectionExtensions:
+                // AddRazorPages is intentionally excluded because pages are not controllers
+                case AddControllers or AddControllersWithViews or AddMvc
+                    when declaringType == MvcServiceCollectionExtensions:
                 case AddMvcCore when declaringType == MvcCoreServiceCollectionExtensions:
                     usesControllers = true;
                     break;
-                case AddMvc when declaringType == ApiVersioningBuilderExtensions:
+
+                // each of these calls AddMvc on the builder, directly or indirectly. the gRPC methods do not
+                case AddMvc or AddApiExplorer or AddOData or AddODataApiExplorer or AddOpenApi
+                    when declaringType == ApiVersioningBuilderExtensions:
                     versionsMvc = true;
                     break;
                 case AddApiVersioning when declaringType == ServiceCollectionExtensions:
