@@ -109,12 +109,12 @@ public class ODataApiDescriptionProvider : IApiDescriptionProvider
         {
             var result = results[i];
 
-            if ( result.ActionDescriptor.EndpointMetadata is not IList<object> endpointMetadata )
+            if ( result.ActionDescriptor.EndpointMetadata is null )
             {
                 continue;
             }
 
-            var metadata = endpointMetadata.OfType<IODataRoutingMetadata>().ToArray();
+            var metadata = result.ODataRoutingMetadata;
             var notOData = metadata.Length == 0;
 
             if ( notOData )

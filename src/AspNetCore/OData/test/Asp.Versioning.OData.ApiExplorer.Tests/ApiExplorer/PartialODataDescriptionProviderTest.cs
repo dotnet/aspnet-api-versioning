@@ -8,9 +8,12 @@ using Microsoft.AspNetCore.Mvc.ApiExplorer;
 using Microsoft.AspNetCore.Mvc.ApplicationModels;
 using Microsoft.AspNetCore.Mvc.ApplicationParts;
 using Microsoft.AspNetCore.Mvc.Controllers;
+using Microsoft.AspNetCore.Mvc.Infrastructure;
 using Microsoft.AspNetCore.OData;
 using Microsoft.AspNetCore.OData.Query;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using System.Net;
 using System.Reflection;
 
 public class PartialODataDescriptionProviderTest
@@ -53,6 +56,46 @@ public class PartialODataDescriptionProviderTest
         actual.Should().OnlyContain( descriptions => descriptions.SequenceEqual( expected ) );
     }
 
+    [Fact]
+    public void exploring_apis_should_not_change_actions()
+    {
+        // arrange
+        using var app = NewApplication();
+        var actions = app.Services.GetRequiredService<IActionDescriptorCollectionProvider>().ActionDescriptors.Items;
+        var expected = actions.Select( action => action.EndpointMetadata.ToArray() ).ToArray();
+
+        // act
+        Describe( app.Services.GetRequiredService<IApiDescriptionGroupCollectionProvider>() );
+
+        // assert
+        var actual = actions.Select( action => action.EndpointMetadata.ToArray() ).ToArray();
+
+        for ( var i = 0; i < expected.Length; i++ )
+        {
+            actual[i].Should().Equal( expected[i] );
+        }
+    }
+
+    [Fact]
+    public async Task actions_should_handle_requests_when_apis_are_explored_first()
+    {
+        // arrange
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using var app = NewApplication();
+
+        // the endpoints are created from the actions the first time that they are used
+        Describe( app.Services.GetRequiredService<IApiDescriptionGroupCollectionProvider>() );
+        await app.StartAsync( cancellationToken );
+
+        using var client = app.GetTestClient();
+
+        // act
+        var response = await client.GetAsync( new Uri( "/test0x?api-version=1.0", UriKind.Relative ), cancellationToken );
+
+        // assert
+        response.StatusCode.Should().Be( HttpStatusCode.OK );
+    }
+
     private static string[] Describe( IApiDescriptionGroupCollectionProvider provider ) =>
     [
         .. from description in provider.ApiDescriptionGroups.Items.SelectMany( g => g.Items )
@@ -62,11 +105,15 @@ public class PartialODataDescriptionProviderTest
            select text,
     ];
 
-    private static IApiDescriptionGroupCollectionProvider NewProvider()
+    private static IApiDescriptionGroupCollectionProvider NewProvider() =>
+        NewApplication().Services.GetRequiredService<IApiDescriptionGroupCollectionProvider>();
+
+    private static WebApplication NewApplication()
     {
         var builder = WebApplication.CreateBuilder();
         var controllers = new TestControllers();
 
+        builder.WebHost.UseTestServer();
         builder.Services.AddControllers( options => options.Conventions.Add( controllers ) )
                         .AddOData()
                         .ConfigureApplicationPartManager( manager =>
@@ -80,7 +127,7 @@ public class PartialODataDescriptionProviderTest
 
         app.MapControllers();
 
-        return app.Services.GetRequiredService<IApiDescriptionGroupCollectionProvider>();
+        return app;
     }
 
     // creates enough distinct controllers and models for concurrent explorations to overlap
