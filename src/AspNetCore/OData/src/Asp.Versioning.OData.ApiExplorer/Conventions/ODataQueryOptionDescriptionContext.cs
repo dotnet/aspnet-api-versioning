@@ -4,7 +4,6 @@ namespace Asp.Versioning.Conventions;
 
 using Asp.Versioning.OData;
 using Microsoft.AspNetCore.Mvc.ApiExplorer;
-using Microsoft.AspNetCore.OData.Routing;
 using Microsoft.OData.Edm;
 using static Microsoft.AspNetCore.Http.StatusCodes;
 
@@ -22,18 +21,11 @@ public partial class ODataQueryOptionDescriptionContext
             return default;
         }
 
-        var metadata = description.ActionDescriptor.EndpointMetadata;
+        var items = description.ODataRoutingMetadata;
 
-        if ( metadata == null )
+        for ( var i = 0; i < items.Length; i++ )
         {
-            return default;
-        }
-
-        var items = metadata.OfType<IODataRoutingMetadata>();
-
-        foreach ( var item in items )
-        {
-            var model = item.Model;
+            var model = items[i].Model;
             var otherVersion = model.ApiVersion;
 
             if ( version.Equals( otherVersion ) )

@@ -4,6 +4,8 @@
 
 namespace Microsoft.AspNetCore.Mvc.ApiExplorer;
 
+using Microsoft.AspNetCore.OData.Routing;
+
 internal static class ApiDescriptionExtensions
 {
     extension( ApiDescription description )
@@ -24,6 +26,16 @@ internal static class ApiDescriptionExtensions
 
                 return false;
             }
+        }
+
+        // ad hoc metadata only exists to explore an api. it is associated with the description, which is unique to each
+        // exploration, because adding it to the action, which is shared, would make routing treat it as an odata endpoint
+        internal IODataRoutingMetadata[] ODataRoutingMetadata
+        {
+            get => description.GetProperty<IODataRoutingMetadata[]>() ??
+                   description.ActionDescriptor.EndpointMetadata?.OfType<IODataRoutingMetadata>().ToArray() ??
+                   [];
+            set => description.SetProperty( value );
         }
     }
 }

@@ -98,7 +98,7 @@ public class PartialODataDescriptionProvider : IApiDescriptionProvider
         }
 
         var models = ModelBuilder.GetEdmModels();
-        var metadata = new ODataRoutingMetadata[models.Count];
+        var metadata = new IODataRoutingMetadata[models.Count];
 
         for ( var i = 0; i < models.Count; i++ )
         {
@@ -111,48 +111,20 @@ public class PartialODataDescriptionProvider : IApiDescriptionProvider
 
         for ( var i = 0; i < results.Length; i++ )
         {
-            AddMetadata( results[i].ActionDescriptor, metadata );
-        }
-    }
+            var result = results[i];
+            var apiVersionMetadata = result.ActionDescriptor.ApiVersionMetadata;
+            var mapped = Array.FindAll( metadata, item => apiVersionMetadata.IsMappedTo( item.Model.ApiVersion ) );
 
-    // action descriptors are shared and can be read by another thread. replace the metadata
-    // instead of changing it so that a reader sees all of the metadata or none of it
-    private static void AddMetadata( ActionDescriptor action, ODataRoutingMetadata[] metadata )
-    {
-        var apiVersionMetadata = action.ApiVersionMetadata;
-        var endpointMetadata = new List<object>( action.EndpointMetadata );
-
-        for ( var i = 0; i < metadata.Length; i++ )
-        {
-            if ( metadata[i].Model.ApiVersion is { } version && apiVersionMetadata.IsMappedTo( version ) )
+            if ( mapped.Length > 0 )
             {
-                endpointMetadata.Add( metadata[i] );
+                result.ODataRoutingMetadata = mapped;
             }
         }
-
-        action.EndpointMetadata = endpointMetadata;
     }
 
     /// <inheritdoc />
-    public virtual void OnProvidersExecuted( ApiDescriptionProviderContext context )
-    {
-        ArgumentNullException.ThrowIfNull( context );
-
-        var actions = context.Actions;
-
-        for ( var i = 0; i < actions.Count; i++ )
-        {
-            var metadata = actions[i].EndpointMetadata;
-
-            for ( var j = metadata.Count - 1; j >= 0; j-- )
-            {
-                if ( metadata[j] is IODataRoutingMetadata routing && routing.Model.IsAdHoc )
-                {
-                    metadata.Remove( j );
-                }
-            }
-        }
-    }
+    /// <remarks>The default implementation performs no operation.</remarks>
+    public virtual void OnProvidersExecuted( ApiDescriptionProviderContext context ) { }
 
     [MethodImpl( MethodImplOptions.AggressiveInlining )]
     private static int ODataOrder() =>
