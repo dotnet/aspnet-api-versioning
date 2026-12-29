@@ -35,6 +35,7 @@ public class MissingAddMvcAnalyzerTest
     [InlineData( "services.AddApiVersioning().AddApiExplorer( options => { } );" )]
     [InlineData( "services.AddApiVersioning().AddOData();" )]
     [InlineData( "services.AddApiVersioning().AddODataApiExplorer();" )]
+    [InlineData( "services.AddApiVersioning().AddOpenApi();" )]
     public async Task analyzer_should_not_report_when_mvc_is_versioned( string versioning )
     {
         // arrange
@@ -79,20 +80,6 @@ public class MissingAddMvcAnalyzerTest
 
         // assert
         diagnostics.Should().BeEmpty();
-    }
-
-    [Fact]
-    public async Task analyzer_should_not_report_when_openapi_versions_mvc()
-    {
-        // arrange
-        // AddOpenApi adds the API explorer, which versions MVC; whether the explorer is explicit is another rule's concern
-        var source = Startup( "services.AddControllers();\n        services.AddApiVersioning().AddOpenApi();" );
-
-        // act
-        var diagnostics = await AnalyzerVerifier.AnalyzeAsync( source );
-
-        // assert
-        diagnostics.Should().NotContain( diagnostic => diagnostic.Id == AV0013 );
     }
 
     [Fact]

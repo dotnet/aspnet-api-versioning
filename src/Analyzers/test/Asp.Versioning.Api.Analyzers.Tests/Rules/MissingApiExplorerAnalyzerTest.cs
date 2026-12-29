@@ -9,19 +9,17 @@ public class MissingApiExplorerAnalyzerTest
     [Theory]
     [InlineData( "services.AddApiVersioning().AddOpenApi();" )]
     [InlineData( "services.AddApiVersioning().AddMvc().AddOpenApi();" )]
-    public async Task analyzer_should_report_the_missing_api_explorer( string chain )
+    public async Task analyzer_should_not_report_the_api_explorer_added_by_openapi( string chain )
     {
         // arrange
+        // AddOpenApi adds the API explorer on its own
         var source = Configured( chain );
 
         // act
         var diagnostics = await AnalyzeAsync( source );
 
         // assert
-        var diagnostic = diagnostics.Should().ContainSingle().Subject;
-
-        diagnostic.Id.Should().Be( AV0031 );
-        diagnostic.GetMessage().Should().Contain( "AddApiExplorer()" );
+        diagnostics.Should().BeEmpty();
     }
 
     [Fact]
@@ -233,7 +231,7 @@ public class MissingApiExplorerAnalyzerTest
     public async Task analyzer_should_report_at_the_openapi_call_site()
     {
         // arrange
-        var source = Configured( "services.AddApiVersioning().AddOpenApi();" );
+        var source = Configured( "services.AddApiVersioning().AddOData().AddOpenApi();" );
 
         // act
         var diagnostics = await AnalyzeAsync( source );

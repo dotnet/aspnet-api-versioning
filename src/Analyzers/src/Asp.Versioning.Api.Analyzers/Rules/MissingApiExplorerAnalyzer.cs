@@ -15,9 +15,10 @@ using static Microsoft.CodeAnalysis.Diagnostics.GeneratedCodeAnalysisFlags;
 /// </summary>
 /// <remarks>
 /// An OpenAPI document is generated from what the API explorer discovered, and what it discovers depends
-/// on how the APIs were built. OData and gRPC are each described by an explorer of their own, which
-/// nothing else registers on their behalf. Which builder the calls were made against is not tracked,
-/// because an application configures API versioning once however the calls are arranged.
+/// on how the APIs were built. Adding OpenAPI also adds the API explorer that describes controllers and
+/// Minimal APIs, but OData and gRPC are each described by an explorer of their own, which nothing else
+/// registers on their behalf. Which builder the calls were made against is not tracked, because an
+/// application configures API versioning once however the calls are arranged.
 /// </remarks>
 [DiagnosticAnalyzer( LanguageNames.CSharp )]
 public sealed class MissingApiExplorerAnalyzer : DiagnosticAnalyzer
@@ -25,7 +26,6 @@ public sealed class MissingApiExplorerAnalyzer : DiagnosticAnalyzer
     private const string AddOpenApi = nameof( AddOpenApi );
     private const string AddOData = nameof( AddOData );
     private const string AddGrpc = nameof( AddGrpc );
-    private const string AddApiExplorer = nameof( AddApiExplorer );
     private const string AddODataApiExplorer = nameof( AddODataApiExplorer );
     private const string AddGrpcApiExplorer = nameof( AddGrpcApiExplorer );
     private const string ApiVersioningBuilderExtensions =
@@ -61,7 +61,6 @@ public sealed class MissingApiExplorerAnalyzer : DiagnosticAnalyzer
         private readonly ConcurrentBag<Location> openApiCallSites = [];
         private volatile bool odata;
         private volatile bool grpc;
-        private volatile bool apiExplorer;
         private volatile bool odataApiExplorer;
         private volatile bool grpcApiExplorer;
 
@@ -89,9 +88,6 @@ public sealed class MissingApiExplorerAnalyzer : DiagnosticAnalyzer
                 case AddGrpc:
                     grpc = true;
                     break;
-                case AddApiExplorer:
-                    apiExplorer = true;
-                    break;
                 case AddODataApiExplorer:
                     odataApiExplorer = true;
                     break;
@@ -118,13 +114,6 @@ public sealed class MissingApiExplorerAnalyzer : DiagnosticAnalyzer
             if ( grpc && !grpcApiExplorer )
             {
                 missing.Add( AddGrpcApiExplorer );
-            }
-
-            // an API built any other way is described by the explorer the rest of them build on, and a
-            // specialized explorer can be configured without the APIs it specializes in
-            if ( !odata && !grpc && !apiExplorer && !odataApiExplorer && !grpcApiExplorer )
-            {
-                missing.Add( AddApiExplorer );
             }
 
             if ( missing.Count == 0 )
