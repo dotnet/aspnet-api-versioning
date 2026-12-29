@@ -9,6 +9,10 @@ public class MissingAddMvcAnalyzerTest
     [Theory]
     [InlineData( "services.AddControllers();" )]
     [InlineData( "services.AddControllers( options => { } );" )]
+    [InlineData( "services.AddControllersWithViews();" )]
+    [InlineData( "services.AddControllersWithViews( options => { } );" )]
+    [InlineData( "services.AddMvc();" )]
+    [InlineData( "services.AddMvc( options => { } );" )]
     [InlineData( "services.AddMvcCore();" )]
     [InlineData( "services.AddMvcCore( options => { } );" )]
     public async Task analyzer_should_report_controllers_without_versioned_mvc( string controllers )
@@ -27,6 +31,10 @@ public class MissingAddMvcAnalyzerTest
     [InlineData( "services.AddApiVersioning().AddMvc();" )]
     [InlineData( "services.AddApiVersioning().AddMvc( options => { } );" )]
     [InlineData( "services.AddApiVersioning( options => { } ).AddMvc();" )]
+    [InlineData( "services.AddApiVersioning().AddApiExplorer();" )]
+    [InlineData( "services.AddApiVersioning().AddApiExplorer( options => { } );" )]
+    [InlineData( "services.AddApiVersioning().AddOData();" )]
+    [InlineData( "services.AddApiVersioning().AddODataApiExplorer();" )]
     public async Task analyzer_should_not_report_when_mvc_is_versioned( string versioning )
     {
         // arrange
@@ -71,6 +79,66 @@ public class MissingAddMvcAnalyzerTest
 
         // assert
         diagnostics.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task analyzer_should_not_report_when_openapi_versions_mvc()
+    {
+        // arrange
+        // AddOpenApi adds the API explorer, which versions MVC; whether the explorer is explicit is another rule's concern
+        var source = Startup( "services.AddControllers();\n        services.AddApiVersioning().AddOpenApi();" );
+
+        // act
+        var diagnostics = await AnalyzerVerifier.AnalyzeAsync( source );
+
+        // assert
+        diagnostics.Should().NotContain( diagnostic => diagnostic.Id == AV0013 );
+    }
+
+    [Fact]
+    public async Task analyzer_should_not_report_razor_pages()
+    {
+        // arrange
+        // pages are not controllers and there is nothing about them to version
+        var source = Startup( "services.AddRazorPages();\n        services.AddApiVersioning();" );
+
+        // act
+        var diagnostics = await AnalyzerVerifier.AnalyzeAsync( source );
+
+        // assert
+        diagnostics.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData( "AddGrpc" )]
+    [InlineData( "AddGrpcApiExplorer" )]
+    public async Task analyzer_should_not_report_grpc_without_controllers( string method )
+    {
+        // arrange
+        // gRPC is versioned without ever adding MVC
+        var source = Startup( $"services.AddApiVersioning().{method}();" );
+
+        // act
+        var diagnostics = await AnalyzerVerifier.AnalyzeAsync( source );
+
+        // assert
+        diagnostics.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData( "AddGrpc" )]
+    [InlineData( "AddGrpcApiExplorer" )]
+    public async Task analyzer_should_report_controllers_when_only_grpc_is_versioned( string method )
+    {
+        // arrange
+        // gRPC does not add MVC, so controllers are still left unversioned
+        var source = Startup( $"services.AddControllers();\n        services.AddApiVersioning().{method}();" );
+
+        // act
+        var diagnostics = await AnalyzerVerifier.AnalyzeAsync( source );
+
+        // assert
+        diagnostics.Should().Contain( diagnostic => diagnostic.Id == AV0013 );
     }
 
     [Fact]
