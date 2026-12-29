@@ -12,6 +12,7 @@ internal readonly struct EdgeKey : IEquatable<EdgeKey>
     public readonly ApiVersionMetadata Metadata;
     public readonly HashSet<RoutePattern> RoutePatterns;
     public readonly EndpointType EndpointType;
+    public readonly List<ApiVersion>? EquivalentApiVersions;
 
     private EdgeKey( EndpointType endpointType, HashSet<RoutePattern> routePatterns )
     {
@@ -31,6 +32,14 @@ internal readonly struct EdgeKey : IEquatable<EdgeKey>
         RoutePatterns = routePatterns;
         EndpointType = UserDefined;
     }
+
+    private EdgeKey( in EdgeKey other, List<ApiVersion> equivalentApiVersions )
+    {
+        this = other;
+        EquivalentApiVersions = equivalentApiVersions;
+    }
+
+    internal EdgeKey With( List<ApiVersion> equivalentApiVersions ) => new( this, equivalentApiVersions );
 
     internal static EdgeKey Ambiguous => new( EndpointType.Ambiguous, Set.Empty );
 
@@ -76,7 +85,9 @@ internal readonly struct EdgeKey : IEquatable<EdgeKey>
         }
         else if ( EndpointType == UserDefined )
         {
-            value = ApiVersion.ToString();
+            value = EquivalentApiVersions is null
+                    ? ApiVersion.ToString()
+                    : string.Join( ", ", EquivalentApiVersions.Prepend( ApiVersion ) );
         }
         else
         {

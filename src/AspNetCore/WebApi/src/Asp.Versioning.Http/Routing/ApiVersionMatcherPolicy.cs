@@ -159,6 +159,15 @@ public sealed partial class ApiVersionMatcherPolicy : MatcherPolicy, IEndpointSe
                     // the route patterns provided to each edge is a singleton so any edge will do
                     routePatterns ??= [.. state.RoutePatterns];
                     destinations.Add( state.ApiVersion, edge.Destination );
+
+                    if ( state.EquivalentApiVersions is { } others )
+                    {
+                        for ( var j = 0; j < others.Count; j++ )
+                        {
+                            destinations.Add( others[j], edge.Destination );
+                        }
+                    }
+
                     break;
             }
         }
