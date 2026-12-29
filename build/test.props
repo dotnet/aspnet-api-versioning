@@ -12,6 +12,10 @@
   <AcceptanceTestPrefix Condition="$(MSBuildProjectName.Contains('Acceptance'))">acceptance.</AcceptanceTestPrefix>
  </PropertyGroup>
 
+ <ItemGroup Condition=" '$(TargetFrameworkIdentifier)' == '.NETFramework' ">
+  <PackageReference Include="System.Text.Json" Version="10.0.*" />
+ </ItemGroup>
+
  <ItemGroup Condition=" '$(IsSharedProject)' == 'false' ">
   <None Include="$(MSBuildThisFileDirectory)\$(AcceptanceTestPrefix)xunit.runner.json"
         Link="xunit.runner.json" CopyToOutputDirectory="PreserveNewest" Visible="false" />
