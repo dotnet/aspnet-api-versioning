@@ -66,9 +66,29 @@ internal sealed class EdgeBuilder
             edges.Add( EdgeKey.Unversioned, [.. unversioned] );
         }
 
+        // every edge becomes a separate branch of the route table. api versions that lead to the same endpoints
+        // share a single edge so that an identical branch is not repeated for each version
+        var distinct = new Dictionary<List<Endpoint>, (EdgeKey Key, List<ApiVersion> Others)>( EndpointListComparer.Instance );
+
         foreach ( var (key, endpoints) in edges )
         {
-            results.Add( new( key, endpoints ) );
+            if ( key.EndpointType != EndpointType.UserDefined )
+            {
+                results.Add( new( key, endpoints ) );
+            }
+            else if ( distinct.TryGetValue( endpoints, out var existing ) )
+            {
+                existing.Others.Add( key.ApiVersion );
+            }
+            else
+            {
+                distinct.Add( endpoints, (key, []) );
+            }
+        }
+
+        foreach ( var (endpoints, (key, others)) in distinct )
+        {
+            results.Add( new( others.Count == 0 ? key : key.With( others ), endpoints ) );
         }
 
         return results;
@@ -125,5 +145,25 @@ internal sealed class EdgeBuilder
         }
 
         endpoints.Add( endpoint );
+    }
+
+    private sealed class EndpointListComparer : IEqualityComparer<List<Endpoint>>
+    {
+        internal static readonly EndpointListComparer Instance = new();
+
+        public bool Equals( List<Endpoint>? x, List<Endpoint>? y ) =>
+            ReferenceEquals( x, y ) || ( x is not null && y is not null && x.SequenceEqual( y ) );
+
+        public int GetHashCode( List<Endpoint> obj )
+        {
+            var hash = default( HashCode );
+
+            for ( var i = 0; i < obj.Count; i++ )
+            {
+                hash.Add( obj[i] );
+            }
+
+            return hash.ToHashCode();
+        }
     }
 }

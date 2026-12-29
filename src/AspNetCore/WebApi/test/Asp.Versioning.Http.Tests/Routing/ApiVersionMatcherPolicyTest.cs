@@ -2,14 +2,19 @@
 
 namespace Asp.Versioning.Routing;
 
+using Asp.Versioning.ApiExplorer;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.Routing.Matching;
 using Microsoft.AspNetCore.Routing.Patterns;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Primitives;
+using System.Net;
 
 public class ApiVersionMatcherPolicyTest
 {
@@ -308,6 +313,125 @@ public class ApiVersionMatcherPolicyTest
     }
 
     [Fact]
+    public void get_edges_should_share_edge_between_api_versions_with_the_same_endpoints()
+    {
+        // arrange
+        var policy = NewApiVersionMatcherPolicy( new() { ApiVersionReader = new QueryStringApiVersionReader() } );
+        var endpoint = NewVersionedEndpoint( "a", 1.0, 2.0, 3.0 );
+
+        // act
+        var edges = policy.GetEdges( [endpoint] );
+
+        // assert
+        edges.Should()
+             .ContainSingle( edge => edge.Endpoints.Contains( endpoint ) )
+             .Which.State.ToString().Should().Be( "VER: 1.0, 2.0, 3.0" );
+        EndpointsFor( policy, edges, "1.0" ).Should().Equal( endpoint );
+        EndpointsFor( policy, edges, "2.0" ).Should().Equal( endpoint );
+        EndpointsFor( policy, edges, "3.0" ).Should().Equal( endpoint );
+        EndpointsFor( policy, edges, "4.0" ).Single().DisplayName.Should().Be( "400 Unsupported API Version" );
+    }
+
+    [Fact]
+    public void get_edges_should_not_share_edge_between_api_versions_with_different_endpoints()
+    {
+        // arrange
+        var policy = NewApiVersionMatcherPolicy( new() { ApiVersionReader = new QueryStringApiVersionReader() } );
+        var first = NewVersionedEndpoint( "a", 1.0, 2.0 );
+        var second = NewVersionedEndpoint( "{a}", 2.0, 3.0 );
+
+        // act
+        var edges = policy.GetEdges( [first, second] );
+
+        // assert
+        EndpointsFor( policy, edges, "1.0" ).Should().Equal( first );
+        EndpointsFor( policy, edges, "2.0" ).Should().Equal( first, second );
+        EndpointsFor( policy, edges, "3.0" ).Should().Equal( second );
+    }
+
+    [Fact]
+    public void get_edges_should_include_version_neutral_endpoint_with_shared_edge()
+    {
+        // arrange
+        var provider = new Mock<IApiVersionMetadataCollationProvider>();
+        var versioned = NewVersionedEndpoint( "a", 1.0, 2.0 );
+        var neutral = (RouteEndpoint) new RouteEndpointBuilder( Limbo, RoutePatternFactory.Parse( "{a}" ), 0 )
+        {
+            Metadata = { ApiVersionMetadata.Neutral },
+        }.Build();
+
+        provider.Setup( p => p.Execute( It.IsAny<ApiVersionMetadataCollationContext>() ) )
+                .Callback( ( ApiVersionMetadataCollationContext context ) =>
+                    context.Results.Add( NewVersionedEndpoint( "b", 1.0, 2.0, 3.0, 4.0 ).Metadata.GetMetadata<ApiVersionMetadata>() ) );
+
+        var policy = new ApiVersionMatcherPolicy(
+            ApiVersionParser.Default,
+            [provider.Object],
+            Options.Create( new ApiVersioningOptions() { ApiVersionReader = new QueryStringApiVersionReader() } ),
+            Mock.Of<ILogger<ApiVersionMatcherPolicy>>() );
+
+        // act
+        var edges = policy.GetEdges( [versioned, neutral] );
+
+        // assert
+        EndpointsFor( policy, edges, "1.0" ).Should().Equal( versioned, neutral );
+        EndpointsFor( policy, edges, "2.0" ).Should().Equal( versioned, neutral );
+        EndpointsFor( policy, edges, "3.0" ).Should().Equal( neutral );
+        EndpointsFor( policy, edges, "4.0" ).Should().Equal( neutral );
+        EndpointsFor( policy, edges, default ).Should().Equal( neutral );
+    }
+
+    [Fact]
+    public void get_edges_should_keep_unversioned_endpoint_reachable_from_shared_edge()
+    {
+        // arrange
+        var policy = NewApiVersionMatcherPolicy( new() { ApiVersionReader = new QueryStringApiVersionReader() } );
+        var versioned = NewVersionedEndpoint( "{a}", 1.0, 2.0 );
+        var unversioned = new RouteEndpointBuilder( Limbo, RoutePatternFactory.Parse( "a" ), 0 ).Build();
+
+        // act
+        var edges = policy.GetEdges( [versioned, unversioned] );
+
+        // assert
+        EndpointsFor( policy, edges, "1.0" ).Should().Equal( versioned, unversioned );
+        EndpointsFor( policy, edges, "2.0" ).Should().Equal( versioned, unversioned );
+    }
+
+    [Theory]
+    [InlineData( "1.0", HttpStatusCode.OK )]
+    [InlineData( "2.0", HttpStatusCode.OK )]
+    [InlineData( "3.0", HttpStatusCode.OK )]
+    [InlineData( "4.0", HttpStatusCode.BadRequest )]
+    public async Task request_should_report_all_api_versions_of_shared_edge( string apiVersion, HttpStatusCode statusCode )
+    {
+        // arrange
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var builder = WebApplication.CreateBuilder();
+
+        builder.WebHost.UseTestServer();
+        builder.Services.AddApiVersioning( options => options.ReportApiVersions = true );
+
+        await using var app = builder.Build();
+
+        app.NewVersionedApi()
+           .MapGet( "/test", () => "test" )
+           .HasApiVersion( 1.0 )
+           .HasApiVersion( 2.0 )
+           .HasApiVersion( 3.0 );
+
+        await app.StartAsync( cancellationToken );
+
+        using var client = app.GetTestClient();
+
+        // act
+        var response = await client.GetAsync( new Uri( "/test?api-version=" + apiVersion, UriKind.Relative ), cancellationToken );
+
+        // assert
+        response.StatusCode.Should().Be( statusCode );
+        response.Headers.GetValues( "api-supported-versions" ).Single().Should().Be( "1.0, 2.0, 3.0" );
+    }
+
+    [Fact]
     public void build_jump_table_should_exit_to_unversioned_endpoints()
     {
         // arrange
@@ -464,9 +588,32 @@ public class ApiVersionMatcherPolicyTest
         return httpContext.Object;
     }
 
-    private static RouteEndpoint NewVersionedEndpoint( string template )
+    private static Mock<IApiVersioningFeature> NewRequestFeature( string apiVersion )
     {
-        var model = new ApiVersionModel( new ApiVersion( 1, 0 ) );
+        var feature = new Mock<IApiVersioningFeature>();
+
+        feature.SetupProperty( f => f.RawRequestedApiVersion, apiVersion );
+        feature.SetupProperty( f => f.RawRequestedApiVersions, apiVersion is null ? [] : [apiVersion] );
+
+        return feature;
+    }
+
+    private static PolicyJumpTable NewJumpTable( ApiVersionMatcherPolicy policy, IReadOnlyList<PolicyNodeEdge> edges ) =>
+        policy.BuildJumpTable( 42, [.. edges.Select( ( edge, i ) => new PolicyJumpTableEdge( edge.State, i ) )] );
+
+    private static IReadOnlyList<Endpoint> EndpointsFor(
+        ApiVersionMatcherPolicy policy,
+        IReadOnlyList<PolicyNodeEdge> edges,
+        string apiVersion )
+    {
+        var httpContext = NewHttpContext( NewRequestFeature( apiVersion ) );
+        return edges[NewJumpTable( policy, edges ).GetDestination( httpContext )].Endpoints;
+    }
+
+    private static RouteEndpoint NewVersionedEndpoint( string template, params double[] versions )
+    {
+        var supported = versions.Length == 0 ? [new( 1, 0 )] : versions.Select( version => new ApiVersion( version ) ).ToArray();
+        var model = new ApiVersionModel( supported, supported, [], [], [] );
         var builder = new RouteEndpointBuilder( Limbo, RoutePatternFactory.Parse( template ), 0 )
         {
             Metadata = { new ApiVersionMetadata( model, model ) },
