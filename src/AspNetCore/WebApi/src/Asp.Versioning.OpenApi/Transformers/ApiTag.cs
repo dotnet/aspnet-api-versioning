@@ -34,22 +34,16 @@ internal sealed class ApiTag
 
         var mapping = new Dictionary<string, ApiTag>( tags.Count, StringComparer.Ordinal );
 
-        foreach ( var tag in tags )
+        foreach ( var tag in tags.Where( tag => !string.IsNullOrEmpty( tag.Name ) ) )
         {
-            if ( !string.IsNullOrEmpty( tag.Name ) )
-            {
-                mapping.TryAdd( tag.Name, new( tag ) );
-            }
+            mapping.TryAdd( tag.Name!, new( tag ) );
         }
 
         foreach ( var description in groups.SelectMany( group => group.Items ).Where( shouldInclude ) )
         {
-            foreach ( var name in GetTagNames( description ) )
+            foreach ( var name in GetTagNames( description ).Where( mapping.ContainsKey ) )
             {
-                if ( mapping.TryGetValue( name, out var tag ) )
-                {
-                    tag.descriptions.Add( description );
-                }
+                mapping[name].descriptions.Add( description );
             }
         }
 

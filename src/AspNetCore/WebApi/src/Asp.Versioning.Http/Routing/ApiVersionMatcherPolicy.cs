@@ -188,8 +188,8 @@ public sealed partial class ApiVersionMatcherPolicy : MatcherPolicy, IEndpointSe
         ArgumentNullException.ThrowIfNull( endpoints );
 
         var capacity = endpoints.Count;
-        var options = Options;
-        var builder = new EdgeBuilder( capacity, options.ApiVersionReader, options, GetRejectionEdges( options ) );
+        var opts = Options;
+        var builder = new EdgeBuilder( capacity, opts.ApiVersionReader, opts, GetRejectionEdges( opts ) );
         var versions = new SortedSet<ApiVersion>();
         var neutralEndpoints = default( List<(RouteEndpoint, ApiVersionMetadata)> );
         var versionedEndpoints = new (RouteEndpoint, ApiVersionModel, ApiVersionMetadata)[capacity];
