@@ -23,39 +23,11 @@ internal sealed class VersionedOpenApiOptionsFactory(
     private readonly IPostConfigureOptions<VersionedOpenApiOptions>[] postConfigures = [.. postConfigures];
     private readonly IValidateOptions<VersionedOpenApiOptions>[] validations = [.. validations];
 
-    // create is only ever invoked synchronously from CreateAndConfigure on the same thread. the factory is a singleton, so
-    // an instance field would be shared by concurrent requests for different documents and one would clear it under another
-    [ThreadStatic]
-    private static Context? current;
+    // the options are only meaningful for a specific document, which requires a context
+    public VersionedOpenApiOptions Create( string name ) => DefaultOptions();
 
-    internal VersionedOpenApiOptions CreateAndConfigure( Context newContext )
+    internal VersionedOpenApiOptions CreateAndConfigure( Context context )
     {
-        current = newContext;
-
-        try
-        {
-            return Create( newContext.Name );
-        }
-        finally
-        {
-            current = default;
-        }
-    }
-
-    public VersionedOpenApiOptions Create( string name )
-    {
-        var context = current;
-
-        if ( string.IsNullOrEmpty( name ) || context is null )
-        {
-            return DefaultOptions();
-        }
-
-        if ( name != context.Name )
-        {
-            return DefaultOptions();
-        }
-
         var options = new VersionedOpenApiOptions()
         {
             Description = context.Description,
@@ -91,7 +63,7 @@ internal sealed class VersionedOpenApiOptionsFactory(
 
             if ( failures.Count > 0 )
             {
-                throw new OptionsValidationException( name, typeof( VersionedOpenApiOptions ), failures );
+                throw new OptionsValidationException( context.Name, typeof( VersionedOpenApiOptions ), failures );
             }
         }
 
