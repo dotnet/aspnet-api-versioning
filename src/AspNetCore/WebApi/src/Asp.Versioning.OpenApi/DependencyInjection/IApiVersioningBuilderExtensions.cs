@@ -16,6 +16,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using static Microsoft.Extensions.DependencyInjection.ServiceDescriptor;
 using EM = Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions;
 
@@ -35,7 +36,7 @@ public static class IApiVersioningBuilderExtensions
         {
             ArgumentNullException.ThrowIfNull( builder );
 
-            AddOpenApiServices( builder, GetAssemblies( Assembly.GetCallingAssembly() ) );
+            AddOpenApiServices( builder, GetAssemblies( RuntimeFeature.IsDynamicCodeSupported ? Assembly.GetCallingAssembly() : default ) );
 
             return builder;
         }
@@ -50,7 +51,7 @@ public static class IApiVersioningBuilderExtensions
         {
             ArgumentNullException.ThrowIfNull( builder );
 
-            AddOpenApiServices( builder, GetAssemblies( Assembly.GetCallingAssembly() ) );
+            AddOpenApiServices( builder, GetAssemblies( RuntimeFeature.IsDynamicCodeSupported ? Assembly.GetCallingAssembly() : default ) );
             builder.Services.Configure( configureOptions );
 
             return builder;
@@ -83,9 +84,19 @@ public static class IApiVersioningBuilderExtensions
     // should be the entry point to the application. It is technically possible to be invoked from some other assembly -
     // perhaps another extension library. If that were to happen, that library must resolve the path on its own and
     // register another XmlCommentsTransformer with the resolved path
-    private static Assembly[] GetAssemblies( Assembly callingAssembly )
+    //
+    // Assembly.GetCallingAssembly is not supported by native AOT in .NET 10, so only the entry assembly is used
+    //
+    // TODO: native AOT supports Assembly.GetCallingAssembly in .NET 11 when StackTrace.IsSupported is true. the property
+    // is internal, but the 'System.Diagnostics.StackTrace.IsSupported' switch can be tested. it is supported when unset
+    private static Assembly[] GetAssemblies( Assembly? callingAssembly )
     {
-        var assemblies = new List<Assembly>( capacity: 2 ) { callingAssembly };
+        var assemblies = new List<Assembly>( capacity: 2 );
+
+        if ( callingAssembly is not null )
+        {
+            assemblies.Add( callingAssembly );
+        }
 
         if ( Assembly.GetEntryAssembly() is { } entryAssembly && entryAssembly != callingAssembly )
         {

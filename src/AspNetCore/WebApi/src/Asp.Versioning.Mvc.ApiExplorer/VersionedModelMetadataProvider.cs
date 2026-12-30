@@ -77,17 +77,17 @@ internal sealed class VersionedModelMetadataProvider(
         // the metadata reported for a minimal API is a placeholder that never reports any members, so complete
         // metadata is resolved for the described type instead. this is specific to how minimal APIs are described
         // today and becomes a no-op if that ever reports real metadata
-        if ( minimalApi && type is not null && metadata is null or { Properties.Count: 0, ElementMetadata: null } )
+        if ( minimalApi && type is not null && ( metadata is null || metadata.HasNoMembers( modelMetadataProvider ) ) )
         {
             metadata = modelMetadataProvider.GetMetadataForType( type );
         }
 
         // a type with no members of its own has nothing to filter
-        if ( metadata is null or { Properties.Count: 0, ElementMetadata: null } )
+        if ( metadata is null || metadata.HasNoMembers( modelMetadataProvider ) )
         {
             return metadata;
         }
 
-        return new VersionedModelMetadata( metadata, annotations, apiVersion );
+        return new VersionedModelMetadata( metadata, annotations, apiVersion, modelMetadataProvider );
     }
 }

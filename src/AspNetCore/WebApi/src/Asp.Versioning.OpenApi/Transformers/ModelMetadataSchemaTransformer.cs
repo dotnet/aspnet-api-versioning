@@ -84,7 +84,7 @@ public class ModelMetadataSchemaTransformer : IOpenApiSchemaTransformer
 
     private FrozenDictionary<Type, FrozenSet<string>> NewMembers()
     {
-        var map = default( Dictionary<Type, HashSet<string>> );
+        var map = new Dictionary<Type, HashSet<string>>();
         var groups = provider.ApiDescriptionGroups.Items;
         var comparer = StringComparer.OrdinalIgnoreCase;
 
@@ -110,7 +110,7 @@ public class ModelMetadataSchemaTransformer : IOpenApiSchemaTransformer
 
                     if ( parameter.Source == BindingSource.Body )
                     {
-                        Collect( ref map, parameter.ModelMetadata );
+                        Collect( map, parameter.ModelMetadata );
                     }
                 }
 
@@ -118,14 +118,9 @@ public class ModelMetadataSchemaTransformer : IOpenApiSchemaTransformer
 
                 for ( var k = 0; k < responseTypes.Count; k++ )
                 {
-                    Collect( ref map, responseTypes[k].ModelMetadata );
+                    Collect( map, responseTypes[k].ModelMetadata );
                 }
             }
-        }
-
-        if ( map is null )
-        {
-            return FrozenDictionary<Type, FrozenSet<string>>.Empty;
         }
 
         return map.ToFrozenDictionary( entry => entry.Key, entry => entry.Value.ToFrozenSet( StringComparer.Ordinal ) );
@@ -133,16 +128,10 @@ public class ModelMetadataSchemaTransformer : IOpenApiSchemaTransformer
 
     // the metadata of a model forms a tree that mirrors the shape of the schema. a type is only visited once, which
     // also stops a model that references itself, directly or transitively, from recursing forever
-    private static void Collect( ref Dictionary<Type, HashSet<string>>? map, ModelMetadata? metadata )
+    private static void Collect( Dictionary<Type, HashSet<string>> map, ModelMetadata? metadata )
     {
         if ( metadata is null )
         {
-            return;
-        }
-
-        if ( metadata.ElementMetadata is { } elementMetadata )
-        {
-            Collect( ref map, elementMetadata );
             return;
         }
 
@@ -154,9 +143,13 @@ public class ModelMetadataSchemaTransformer : IOpenApiSchemaTransformer
             return;
         }
 
-        var properties = metadata.Properties;
+        if ( metadata.ElementMetadata is { } elementMetadata )
+        {
+            Collect( map, elementMetadata );
+            return;
+        }
 
-        map ??= [];
+        var properties = metadata.Properties;
 
         if ( !map.TryAdd( metadata.ModelType, [] ) )
         {
@@ -174,7 +167,7 @@ public class ModelMetadataSchemaTransformer : IOpenApiSchemaTransformer
                 names.Add( name );
             }
 
-            Collect( ref map, property );
+            Collect( map, property );
         }
     }
 }

@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+ <PropertyGroup>
+  <TargetFramework>$(DefaultTargetFramework)</TargetFramework>
+  <RootNamespace>Asp.Versioning.OpenApi</RootNamespace>
+ </PropertyGroup>
+
+ <!-- these are the switches PublishAot sets, which also apply when an application is not natively compiled. they are
+      only evaluated once per process, so the tests cannot share a project with tests that expect the defaults -->
+ <ItemGroup>
+  <RuntimeHostConfigurationOption Include="Microsoft.AspNetCore.Mvc.ApiExplorer.IsEnhancedModelMetadataSupported" Value="false" />
+  <RuntimeHostConfigurationOption Include="System.Runtime.CompilerServices.RuntimeFeature.IsDynamicCodeSupported" Value="false" />
+ </ItemGroup>
+
+ <ItemGroup>
+  <ProjectReference Include="..\..\src\Asp.Versioning.OpenApi\Asp.Versioning.OpenApi.csproj" />
+ </ItemGroup>
+
+</Project>
