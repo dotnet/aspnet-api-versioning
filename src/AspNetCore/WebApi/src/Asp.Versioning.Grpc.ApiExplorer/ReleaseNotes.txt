@@ -1,1 +1,1 @@
-﻿
+﻿Updated Microsoft.AspNetCore.Grpc.JsonTranscoding to address known advisories
