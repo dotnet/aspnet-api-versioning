@@ -6,11 +6,20 @@ namespace Microsoft.Extensions.DependencyInjection;
 
 using System.ComponentModel.Design;
 
-internal sealed class KeyedServiceContainer( IServiceProvider parent ) : ServiceContainer( parent ), IKeyedServiceProvider
+internal sealed class KeyedServiceContainer( IServiceProvider parent ) :
+    ServiceContainer( parent ),
+    IKeyedServiceProvider,
+    IServiceScopeFactory
 {
     private readonly IServiceProvider parent = parent;
     private readonly Dictionary<object, ServiceContainer> keyedServices = [];
     private bool disposed;
+
+    // without this, scopes are created by the parent, which does not know about the services in this container
+    public override object? GetService( Type serviceType ) =>
+        serviceType == typeof( IServiceScopeFactory ) ? this : base.GetService( serviceType );
+
+    IServiceScope IServiceScopeFactory.CreateScope() => new KeyedServiceScope( parent.CreateAsyncScope() );
 
     private object? GetKeyedService( Type serviceType, object? serviceKey )
     {
@@ -59,5 +68,15 @@ internal sealed class KeyedServiceContainer( IServiceProvider parent ) : Service
         {
             container.Dispose();
         }
+    }
+
+    private sealed class KeyedServiceScope( AsyncServiceScope scope ) : IServiceScope, IAsyncDisposable
+    {
+        // the container is transient and is disposed with the scope that it is resolved from
+        public IServiceProvider ServiceProvider { get; } = scope.ServiceProvider.GetRequiredService<KeyedServiceContainer>();
+
+        public void Dispose() => scope.Dispose();
+
+        public ValueTask DisposeAsync() => scope.DisposeAsync();
     }
 }
