@@ -5,6 +5,8 @@ namespace Asp.Versioning.OpenApi.Transformers;
 using Microsoft.AspNetCore.Mvc.Abstractions;
 using Microsoft.AspNetCore.Mvc.Controllers;
 using Microsoft.AspNetCore.OpenApi;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using Microsoft.OpenApi;
 using System;
 using System.Reflection;
@@ -89,6 +91,7 @@ public class XmlCommentsTransformer : IOpenApiSchemaTransformer, IOpenApiOperati
         ArgumentNullException.ThrowIfNull( context );
 
         new OpenApiWalker( new SchemaVisitor( DescribeMembers ) ).Walk( document );
+        DescribeTags( document, context );
 
         return Task.CompletedTask;
     }
@@ -209,6 +212,56 @@ public class XmlCommentsTransformer : IOpenApiSchemaTransformer, IOpenApiOperati
         }
 
         return Task.CompletedTask;
+    }
+
+    private void DescribeTags( OpenApiDocument document, OpenApiDocumentTransformerContext context )
+    {
+        var options = context.ApplicationServices
+                             .GetRequiredService<IOptionsMonitor<OpenApiOptions>>()
+                             .Get( context.DocumentName );
+
+        foreach ( var api in ApiTag.FromDocument( document, context.DescriptionGroups, options.ShouldInclude ) )
+        {
+            var tag = api.Tag;
+
+            if ( !string.IsNullOrEmpty( tag.Description ) )
+            {
+                continue;
+            }
+
+            // an api can be implemented by more than one controller; use the first one that has any comments
+            var description = api.Descriptions
+                                 .Select( item => item.ActionDescriptor )
+                                 .OfType<ControllerActionDescriptor>()
+                                 .Select( action => action.ControllerTypeInfo )
+                                 .Distinct()
+                                 .Select( GetTagDescription )
+                                 .FirstOrDefault( text => text.Length > 0 );
+
+            if ( description is not null )
+            {
+                tag.Description = description;
+            }
+        }
+    }
+
+    // a tag does not have a summary until OpenAPI 3.2, so the summary is the first paragraph of the description
+    private string GetTagDescription( MemberInfo controller )
+    {
+        var summary = Documentation.GetSummary( controller );
+        var details = Documentation.GetRemarks( controller );
+
+        if ( string.IsNullOrEmpty( details ) )
+        {
+            details = Documentation.GetDescription( controller );
+        }
+
+        if ( string.IsNullOrEmpty( details ) )
+        {
+            return summary;
+        }
+
+        return string.IsNullOrEmpty( summary ) ? details : summary + "\n\n" + details;
     }
 
     [UnconditionalSuppressMessage( "ILLink", "IL2070", Justification = "The model type is reported by the API Explorer and is never trimmed" )]

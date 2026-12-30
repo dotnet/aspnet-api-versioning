@@ -93,6 +93,10 @@ The provided information can be used in any number of different ways, but would 
 OpenAPI. There is currently no direct support for a deprecation or sunset policy in OpenAPI, but it can be exposed via
 an OpenAPI extension or directly in the API documentation.
 
+A policy for an entire API version describes the OpenAPI document, while a policy for a specific API describes the tag
+for that API. A named policy will not appear in an `ApiVersionDescription` because it is the aggregation of all APIs with
+the same API version.
+
 [discovery]: version-discovery.md
 [RFC 8288]: https://datatracker.ietf.org/doc/html/rfc8288
 [RFC 8594]: https://www.rfc-editor.org/rfc/rfc8594.html

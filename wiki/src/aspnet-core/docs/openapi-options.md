@@ -33,6 +33,30 @@ The `OpenApiDocumentDescriptionOptions` provide the following configuration sett
 - [DeprecationNotice](#deprecation)
 - [SunsetNotice](#sunset)
 
+These settings also apply to each API in the document. An API is represented by a tag, which matches the API name by
+default. If a policy applies to a specific API, by name or by name and version, then the same information is added to the
+`description` of its tag. A policy that applies to an entire API version is only described by the document and is not
+repeated for each tag. If a tag is applied to more than one API, then no policy is described for the tag. If an API is
+implemented by a controller that has XML comments, they are added to the beginning of the tag `description`.
+
+Minimal APIs do not have an equivalent way to describe a tag; `WithDescription` describes an operation. Use a document
+transformer to provide a description instead. Register it with `ConfigureAll<OpenApiOptions>` so that it runs before any
+policies are added to the description:
+
+```csharp
+builder.Services.ConfigureAll<OpenApiOptions>(
+    options => options.AddDocumentTransformer(
+        ( document, context, cancellationToken ) =>
+        {
+            if ( document.Tags?.FirstOrDefault( tag => tag.Name == "Orders" ) is { } orders )
+            {
+                orders.Description = "Place, update, and review orders.";
+            }
+
+            return Task.CompletedTask;
+        } ) );
+```
+
 ### Hide Policy Links
 
 This setting controls whether deprecation or sunset policy links are displayed. The default value is `false`, which
@@ -40,7 +64,7 @@ means any defined policies links are displayed as bulleted list of hyperlinks. P
 purposes must have the link type `text/html`.
 
 Policies may define other types of links, but these are not shown in the user interface. These links are rendered in
-OpenAPI documents in the `x-api-versioning` document extension.
+OpenAPI documents in the `x-api-versioning` extension of the document or tag.
 
 ### Deprecation
 
