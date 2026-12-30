@@ -23,6 +23,15 @@ using EM = Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtens
 [CLSCompliant( false )]
 public static class IApiVersioningBuilderExtensions
 {
+    // native AOT resolves the calling assembly from the stack trace, which an application can disable by setting
+    // StackTraceSupport to false. StackTrace.IsSupported is internal, but it is backed by a switch that can be tested. the
+    // switch does not apply when dynamic code is supported
+    // REF: https://github.com/dotnet/runtime/blob/main/src/coreclr/nativeaot/System.Private.CoreLib/src/System/Reflection/Assembly.NativeAot.cs
+    private static readonly bool IsCallingAssemblySupported =
+        RuntimeFeature.IsDynamicCodeSupported
+        || !AppContext.TryGetSwitch( "System.Diagnostics.StackTrace.IsSupported", out var supported )
+        || supported;
+
     extension( IApiVersioningBuilder builder )
     {
         /// <summary>
@@ -33,7 +42,7 @@ public static class IApiVersioningBuilderExtensions
         {
             ArgumentNullException.ThrowIfNull( builder );
 
-            AddOpenApiServices( builder, GetAssemblies( RuntimeFeature.IsDynamicCodeSupported ? Assembly.GetCallingAssembly() : default ) );
+            AddOpenApiServices( builder, GetAssemblies( IsCallingAssemblySupported ? Assembly.GetCallingAssembly() : default ) );
 
             return builder;
         }
@@ -48,7 +57,7 @@ public static class IApiVersioningBuilderExtensions
         {
             ArgumentNullException.ThrowIfNull( builder );
 
-            AddOpenApiServices( builder, GetAssemblies( RuntimeFeature.IsDynamicCodeSupported ? Assembly.GetCallingAssembly() : default ) );
+            AddOpenApiServices( builder, GetAssemblies( IsCallingAssemblySupported ? Assembly.GetCallingAssembly() : default ) );
             builder.Services.Configure( configureOptions );
 
             return builder;
@@ -77,10 +86,7 @@ public static class IApiVersioningBuilderExtensions
     // perhaps another extension library. If that were to happen, that library must resolve the path on its own and
     // register another XmlCommentsTransformer with the resolved path
     //
-    // Assembly.GetCallingAssembly is not supported by native AOT in .NET 10, so only the entry assembly is used
-    //
-    // TODO: native AOT supports Assembly.GetCallingAssembly in .NET 11 when StackTrace.IsSupported is true. the property
-    // is internal, but the 'System.Diagnostics.StackTrace.IsSupported' switch can be tested. it is supported when unset
+    // the calling assembly can be null when it is not supported or cannot be resolved, so only the entry assembly is used
     private static Assembly[] GetAssemblies( Assembly? callingAssembly )
     {
         var assemblies = new List<Assembly>( capacity: 2 );
