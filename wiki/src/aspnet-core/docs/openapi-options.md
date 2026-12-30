@@ -104,9 +104,12 @@ The `XmlCommentsOptions` provide the following configuration settings:
 
 If a member is documented by more than one file, the first file is used.
 
-To change how XML comments are applied, extend `XmlCommentsTransformer` and register it to replace the default one. The
-files are then specified by your transformer and `XmlCommentsOptions` is not used:
+To change how XML comments are read, extend `XmlComments`. The source documents are available from its `Xml` property.
+Register a transformer that uses it to replace the default one. The files are then specified by your implementation and
+`XmlCommentsOptions` is not used:
 
 ```csharp
-builder.Services.AddSingleton<XmlCommentsTransformer>( new MyXmlCommentsTransformer( path1, path2 ) );
+builder.Services.AddSingleton( new XmlCommentsTransformer( new MyXmlComments( path1, path2 ) ) );
 ```
+
+To change how XML comments are applied, extend `XmlCommentsTransformer` and register it the same way.

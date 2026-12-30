@@ -30,6 +30,16 @@ public class XmlCommentsTransformer : IOpenApiSchemaTransformer, IOpenApiOperati
     /// <param name="paths">The file paths of the XML comments files, in order of precedence.</param>
     public XmlCommentsTransformer( params IEnumerable<string> paths ) => Documentation = XmlComments.FromFiles( paths );
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="XmlCommentsTransformer"/> class.
+    /// </summary>
+    /// <param name="documentation">The <see cref="XmlComments">XML comments</see> to apply.</param>
+    public XmlCommentsTransformer( XmlComments documentation )
+    {
+        ArgumentNullException.ThrowIfNull( documentation );
+        Documentation = documentation;
+    }
+
     internal bool IsEmpty => Documentation.IsEmpty;
 
     /// <summary>

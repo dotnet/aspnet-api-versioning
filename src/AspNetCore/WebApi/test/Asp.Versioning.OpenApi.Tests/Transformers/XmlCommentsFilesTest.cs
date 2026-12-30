@@ -4,8 +4,11 @@ namespace Asp.Versioning.OpenApi.Transformers;
 
 using Asp.Versioning.OpenApi.Simulators;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.OpenApi;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.OpenApi;
 using System.Reflection;
+using System.Text.Json;
 using System.Xml.Linq;
 
 public sealed class XmlCommentsFilesTest : IDisposable
@@ -140,6 +143,29 @@ public sealed class XmlCommentsFilesTest : IDisposable
         documentation.GetSummary( typeof( MinimalApi ).GetMethod( nameof( MinimalApi.Get ) ) ).Should().Be( "Test" );
         documentation.GetSummary( typeof( VersionedOpenApiOptions ) ).Should().NotBeEmpty();
         services.GetRequiredService<XmlCommentsTransformer>().Should().BeSameAs( transformer );
+    }
+
+    [Fact]
+    public async Task transformer_should_use_custom_comments()
+    {
+        // arrange
+        var file = AddFile( "A.xml", UserId, "<summary>A <see langword=\"null\" /> user</summary>" );
+        var transformer = new XmlCommentsTransformer( new DerivedXmlComments( file ) );
+        var schema = new OpenApiSchema();
+        var context = new OpenApiSchemaTransformerContext()
+        {
+            DocumentName = "v1",
+            JsonTypeInfo = JsonSerializerOptions.Default.GetTypeInfo<User>(),
+            JsonPropertyInfo = default,
+            ParameterDescription = default,
+            ApplicationServices = new ServiceCollection().BuildServiceProvider(),
+        };
+
+        // act
+        await transformer.TransformAsync( schema, context, TestContext.Current.CancellationToken );
+
+        // assert
+        schema.Description.Should().Be( "A <see langword=\"null\" /> user" );
     }
 
     public void Dispose() => Directory.Delete( directory, recursive: true );
