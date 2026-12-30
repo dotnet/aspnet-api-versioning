@@ -73,8 +73,15 @@ public class ApiExplorerTransformer :
 
         document.Info.Version = Options.Description.ApiVersion.ToString();
 
-        UpdateDescriptionToMarkdown( document, Options.Description, Options.DocumentDescription );
-        AddLinkExtensions( document, Options.Description );
+        var policies = ApiPolicies.FromDocument( Options.Description );
+
+        document.Info.Description = DescribePolicies( document.Info.Description, policies );
+        AddLinkExtensions( document, policies );
+
+        foreach ( var api in ApiTag.FromDocument( document, context.DescriptionGroups, Options.Document.ShouldInclude ) )
+        {
+            UpdateTag( api, policies );
+        }
 
         return Task.CompletedTask;
     }
@@ -143,15 +150,28 @@ public class ApiExplorerTransformer :
         }
     }
 
-    private void UpdateDescriptionToMarkdown(
-        OpenApiDocument document,
-        ApiVersionDescription api,
-        OpenApiDocumentDescriptionOptions options )
+    private void UpdateTag( ApiTag api, ApiPolicies documentPolicies )
     {
-        var description = new StringBuilder( document.Info.Description );
+        // do not repeat what the document already says about every api
+        var policies = ApiPolicies.FromTag( api ).Except( documentPolicies );
+        var tag = api.Tag;
+        var description = DescribePolicies( tag.Description, policies );
+
+        if ( !string.IsNullOrEmpty( description ) )
+        {
+            tag.Description = description;
+        }
+
+        AddLinkExtensions( tag, policies );
+    }
+
+    private string DescribePolicies( string? text, ApiPolicies policies )
+    {
+        var options = Options.DocumentDescription;
+        var description = new StringBuilder( text );
         var links = new StringBuilder();
 
-        if ( api.DeprecationPolicy is { } deprecation )
+        if ( policies.Deprecation is { } deprecation )
         {
             var notice = options.DeprecationNotice( deprecation );
 
@@ -165,7 +185,7 @@ public class ApiExplorerTransformer :
                 AddMarkdownLinks( links, deprecation.Links );
             }
         }
-        else if ( api.IsDeprecated )
+        else if ( policies.IsDeprecated )
         {
             var notice = options.DeprecationNotice( new() );
 
@@ -175,7 +195,7 @@ public class ApiExplorerTransformer :
             }
         }
 
-        if ( api.SunsetPolicy is { } sunset )
+        if ( policies.Sunset is { } sunset )
         {
             var notice = options.SunsetNotice( sunset );
 
@@ -199,7 +219,7 @@ public class ApiExplorerTransformer :
                        .Append( links );
         }
 
-        document.Info.Description = description.ToString();
+        return description.ToString();
     }
 
     /// <summary>
@@ -285,16 +305,16 @@ public class ApiExplorerTransformer :
         }
     }
 
-    private void AddLinkExtensions( OpenApiDocument document, ApiVersionDescription api )
+    private void AddLinkExtensions( IOpenApiExtensible element, ApiPolicies policies )
     {
         var array = new JsonArray();
 
-        if ( api.DeprecationPolicy is { } deprecation && deprecation.HasLinks )
+        if ( policies.Deprecation is { } deprecation && deprecation.HasLinks )
         {
             AddLinks( array, deprecation.Links );
         }
 
-        if ( api.SunsetPolicy is { } sunset && sunset.HasLinks )
+        if ( policies.Sunset is { } sunset && sunset.HasLinks )
         {
             AddLinks( array, sunset.Links );
         }
@@ -302,7 +322,7 @@ public class ApiExplorerTransformer :
         if ( array.Count > 0 )
         {
             var obj = new JsonObject();
-            var extensions = document.Extensions ??= new Dictionary<string, IOpenApiExtension>();
+            var extensions = element.Extensions ??= new Dictionary<string, IOpenApiExtension>();
 
             obj["links"] = array;
             extensions[ExtensionName] = new JsonNodeExtension( obj );

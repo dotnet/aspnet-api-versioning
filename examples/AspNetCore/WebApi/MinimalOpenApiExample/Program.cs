@@ -1,5 +1,7 @@
 using ApiVersioning.Examples.Services;
 using Asp.Versioning;
+using Microsoft.AspNetCore.OpenApi;
+using Microsoft.OpenApi;
 using Scalar.AspNetCore;
 using System.Reflection;
 
@@ -40,6 +42,26 @@ services.AddApiVersioning(
                 options.SubstituteApiVersionInUrl = true;
             } )
         .AddOpenApi( options => options.Document.AddScalarTransformers() );
+
+// a controller describes its tag with xml comments, but a minimal api does not have an equivalent. WithDescription
+// describes each operation rather than the tag, so the descriptions are provided by a document transformer.
+// note: ConfigureAll runs the transformer before api versioning adds any policies for the api to the description
+services.ConfigureAll<OpenApiOptions>(
+    options => options.AddDocumentTransformer(
+        ( document, context, cancellationToken ) =>
+        {
+            foreach ( var tag in document.Tags ?? Enumerable.Empty<OpenApiTag>() )
+            {
+                tag.Description = tag.Name switch
+                {
+                    "Orders" => "Place, update, and review orders.",
+                    "People" => "Find and add people.",
+                    _ => tag.Description,
+                };
+            }
+
+            return Task.CompletedTask;
+        } ) );
 
 var app = builder.Build();
 

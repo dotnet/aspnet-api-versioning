@@ -58,7 +58,6 @@ internal sealed class ConfigureOpenApiOptions(
         var modelMetadata = new ModelMetadataSchemaTransformer( apiDescriptionProvider, versionedOptions );
 
         options.SetDocumentName( versionedOptions.Description.GroupName );
-        options.AddDocumentTransformer( apiExplorer );
         options.AddSchemaTransformer( apiExplorer );
         options.AddSchemaTransformer( grpcWellKnownTypes );
         options.AddSchemaTransformer( modelMetadata );
@@ -68,7 +67,11 @@ internal sealed class ConfigureOpenApiOptions(
         {
             options.AddSchemaTransformer( xmlComments );
             options.AddOperationTransformer( xmlComments );
+
+            // policies are appended to the comments, so the comments must come first
             options.AddDocumentTransformer( xmlComments );
         }
+
+        options.AddDocumentTransformer( apiExplorer );
     }
 }
