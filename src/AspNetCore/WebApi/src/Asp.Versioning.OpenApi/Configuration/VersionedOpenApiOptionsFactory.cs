@@ -31,7 +31,7 @@ internal sealed class VersionedOpenApiOptionsFactory(
     internal VersionedOpenApiOptions CreateAndConfigure( Context newContext )
     {
         current = newContext;
-        
+
         try
         {
             return Create( newContext.Name );
@@ -45,7 +45,7 @@ internal sealed class VersionedOpenApiOptionsFactory(
     public VersionedOpenApiOptions Create( string name )
     {
         var context = current;
-    
+
         if ( string.IsNullOrEmpty( name ) || context is null )
         {
             return DefaultOptions();
