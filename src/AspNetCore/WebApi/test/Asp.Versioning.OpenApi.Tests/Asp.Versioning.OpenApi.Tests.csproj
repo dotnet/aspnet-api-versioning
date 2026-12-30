@@ -21,6 +21,8 @@
  <ItemGroup>
   <Compile Include="$(SourceFile)" Condition="Exists('$(SourceFile)')" Link="%(Filename)%(Extension)" Visible="false" />
   <Compile Include="$(RootDir)\src\Abstractions\test\Asp.Versioning.Abstractions.Tests\AssumeCultureAttribute.cs" Link="AssumeCultureAttribute.cs" />
+  <Compile Include="..\..\src\Asp.Versioning.OpenApi\Transformers\XmlCommentsFileResolver.cs" Link="XmlCommentsFileResolver.cs" />
+  <Using Include="System.Diagnostics.CodeAnalysis" />
  </ItemGroup>
 
  <ItemGroup>

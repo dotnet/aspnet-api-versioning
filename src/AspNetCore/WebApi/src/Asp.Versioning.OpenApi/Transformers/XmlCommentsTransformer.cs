@@ -24,16 +24,11 @@ public class XmlCommentsTransformer : IOpenApiSchemaTransformer, IOpenApiOperati
 {
     private const string ModelTypeKey = "x-asp-versioning-model-type";
 
-    internal XmlCommentsTransformer( XmlCommentsFile file ) :
-        this( file.Path )
-    {
-    }
-
     /// <summary>
     /// Initializes a new instance of the <see cref="XmlCommentsTransformer"/> class.
     /// </summary>
-    /// <param name="path">The file path of the XML commands file.</param>
-    public XmlCommentsTransformer( string path ) => Documentation = XmlComments.FromFile( path );
+    /// <param name="paths">The file paths of the XML comments files, in order of precedence.</param>
+    public XmlCommentsTransformer( params IEnumerable<string> paths ) => Documentation = XmlComments.FromFiles( paths );
 
     internal bool IsEmpty => Documentation.IsEmpty;
 

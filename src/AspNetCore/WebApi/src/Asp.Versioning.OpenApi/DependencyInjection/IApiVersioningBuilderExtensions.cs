@@ -76,29 +76,36 @@ public static class IApiVersioningBuilderExtensions
         services.AddOpenApiCore();
         services.TryAddEnumerable( Transient<IPostConfigureOptions<OpenApiOptions>, ConfigureOpenApiOptions>() );
         services.TryAdd( Singleton<IOptionsFactory<VersionedOpenApiOptions>>( EM.GetRequiredService<VersionedOpenApiOptionsFactory> ) );
-        services.AddTransient( sp => new XmlCommentsFile( assemblies, sp.GetRequiredService<IHostEnvironment>() ) );
-        services.TryAddTransient( sp => new XmlCommentsTransformer( sp.GetRequiredService<XmlCommentsFile>() ) );
+        services.TryAddSingleton( sp => NewXmlCommentsTransformer( sp, assemblies ) );
         services.TryAddTransient<GrpcWellKnownTypeSchemaTransformer>();
     }
 
-    // NOTE: The calling assembly must be captured at the call site that invokes AddOpenApi. In 99% of the cases that
-    // should be the entry point to the application. It is technically possible to be invoked from some other assembly -
-    // perhaps another extension library. If that were to happen, that library must resolve the path on its own and
-    // register another XmlCommentsTransformer with the resolved path
+    private static XmlCommentsTransformer NewXmlCommentsTransformer( IServiceProvider serviceProvider, Assembly[] assemblies )
+    {
+        var options = serviceProvider.GetRequiredService<IOptions<XmlCommentsOptions>>().Value;
+        var environment = serviceProvider.GetRequiredService<IHostEnvironment>();
+
+        return new( XmlCommentsFileResolver.Resolve( options, assemblies, environment.ContentRootPath ) );
+    }
+
+    // NOTE: The calling assembly must be captured at the call site that invokes AddOpenApi. It is usually the entry point
+    // to the application, but it can also be an extension library. The entry assembly has precedence because it is the
+    // application, except when documents are generated at build time. The entry assembly is then the tool, which has no XML
+    // comments, and the calling assembly is what locates the output of the application.
     //
     // the calling assembly can be null when it is not supported or cannot be resolved, so only the entry assembly is used
     private static Assembly[] GetAssemblies( Assembly? callingAssembly )
     {
         var assemblies = new List<Assembly>( capacity: 2 );
 
-        if ( callingAssembly is not null )
-        {
-            assemblies.Add( callingAssembly );
-        }
-
-        if ( Assembly.GetEntryAssembly() is { } entryAssembly && entryAssembly != callingAssembly )
+        if ( Assembly.GetEntryAssembly() is { } entryAssembly )
         {
             assemblies.Add( entryAssembly );
+        }
+
+        if ( callingAssembly is not null && !assemblies.Contains( callingAssembly ) )
+        {
+            assemblies.Add( callingAssembly );
         }
 
         return [.. assemblies];

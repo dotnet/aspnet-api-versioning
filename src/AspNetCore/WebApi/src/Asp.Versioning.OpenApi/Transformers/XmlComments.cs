@@ -23,17 +23,31 @@ public class XmlComments
     private static readonly CompositeFormat BlockFormat = CompositeFormat.Parse( "\n{0}\n" );
     private static readonly CompositeFormat FenceBlockFormat = CompositeFormat.Parse( "\n{0}\n{1}\n{0}\n" );
     private readonly ConcurrentDictionary<string, XElement?> members = new();
+    private readonly Dictionary<string, XElement> index = new( StringComparer.Ordinal );
 
     /// <summary>
     /// Initializes a new instance of the <see cref="XmlComments"/> class.
     /// </summary>
-    /// <param name="path">The file path of the XML comments to read.</param>
+    /// <param name="paths">The file paths of the XML comments to read, in order of precedence. A file that does not
+    /// exist is ignored.</param>
     /// <remarks>The whitespace of the source file is preserved. A reader discards a text node that is only
     /// whitespace by default, which is not insignificant here: it is the indentation the file is written with,
     /// and it is the only way to know the margin that has to be removed before the text reads as Markdown. It is
     /// also the space between two adjacent tags, which is the space between the words they wrap.</remarks>
-    protected XmlComments( string path ) =>
-        Xml = File.Exists( path ) ? XDocument.Load( path, LoadOptions.PreserveWhitespace ) : new();
+    protected XmlComments( params IEnumerable<string> paths )
+    {
+        ArgumentNullException.ThrowIfNull( paths );
+
+        Xml = [.. paths.Where( File.Exists ).Select( path => XDocument.Load( path, LoadOptions.PreserveWhitespace ) )];
+
+        foreach ( var member in Xml.Descendants( "member" ) )
+        {
+            if ( member.Attribute( "name" )?.Value is { } name )
+            {
+                index.TryAdd( name, member );
+            }
+        }
+    }
 
     /// <summary>
     /// Creates and returns new <see cref="XmlComments"/> from the specified file.
@@ -42,13 +56,23 @@ public class XmlComments
     /// <returns>New <see cref="XmlComments"/>.</returns>
     public static XmlComments FromFile( string path ) => new( path );
 
-    internal bool IsEmpty => Xml.Root is null;
+    /// <summary>
+    /// Creates and returns new <see cref="XmlComments"/> from the specified files.
+    /// </summary>
+    /// <param name="paths">The file paths of the XML comments to read, in order of precedence. A file that does not
+    /// exist is ignored.</param>
+    /// <returns>New <see cref="XmlComments"/>.</returns>
+    /// <remarks>If a member is documented by more than one file, the first file is used.</remarks>
+    public static XmlComments FromFiles( params IEnumerable<string> paths ) => new( paths );
+
+    internal bool IsEmpty => Xml.Count == 0;
 
     /// <summary>
-    /// Gets the underlying <see cref="XDocument">XML document</see>.
+    /// Gets the underlying <see cref="XDocument">XML documents</see>.
     /// </summary>
-    /// <value>The <see cref="XDocument"/> for the source XML comments file.</value>
-    protected XDocument Xml { get; }
+    /// <value>A <see cref="IReadOnlyList{T}">read-only list</see> containing the <see cref="XDocument"/> of each source
+    /// XML comments file, in order of precedence.</value>
+    protected IReadOnlyList<XDocument> Xml { get; }
 
     /// <summary>
     /// Gets the <c>summary</c> from the specified member, if any.
@@ -312,10 +336,7 @@ public class XmlComments
         }
     }
 
-    private static XElement? FindMember( XDocument xml, string key ) =>
-        xml.Descendants( "member" ).FirstOrDefault( member => member.Attribute( "name" )?.Value == key );
-
-    private XElement? GetMemberById( string id ) => members.GetOrAdd( id, key => Normalize( FindMember( Xml, key ) ) );
+    private XElement? GetMemberById( string id ) => members.GetOrAdd( id, key => Normalize( index.GetValueOrDefault( key ) ) );
 
     // The compiler copies the documentation tags into the XML file verbatim, so reading the text of an element
     // yields the concatenated text of everything inside it. Tags that convey structure are lost; the items of a

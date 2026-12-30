@@ -80,3 +80,33 @@ based on the provided policy. If the policy does not have a date, then no messag
 date-specific message in English is generated indicating when the API became, or will become, sunset. A sunset policy is
 for an API that is sunset and will no longer exist. The effective sunset policy date should always be in the future as
 there should be no information about the API after it is sunset.
+
+## XML Comments
+
+XML comments are applied to the generated OpenAPI documents when `GenerateDocumentationFile` is `true` in a project. The
+XML comments files in the output of the application are discovered automatically, which includes the application itself and
+each project it references. The files for NuGet packages are not copied to the output by default. Set the
+`CopyDocumentationFilesFromPackages` build property to `true` to include them.
+
+XML comments apply to the entire application instead of a specific API version, so they are configured separately with
+`XmlCommentsOptions`:
+
+```csharp
+builder.Services.Configure<XmlCommentsOptions>(
+    options => options.Files.Add( Path.Combine( AppContext.BaseDirectory, "docs", "Models.xml" ) ) );
+```
+
+The `XmlCommentsOptions` provide the following configuration settings:
+
+- `DiscoverFiles` indicates whether files are discovered. The default value is `true`. If the value is `false`, only the
+  files that are explicitly added are used.
+- `Files` contains the paths of additional files. These files have precedence over the files that are discovered.
+
+If a member is documented by more than one file, the first file is used.
+
+To change how XML comments are applied, extend `XmlCommentsTransformer` and register it to replace the default one. The
+files are then specified by your transformer and `XmlCommentsOptions` is not used:
+
+```csharp
+builder.Services.AddSingleton<XmlCommentsTransformer>( new MyXmlCommentsTransformer( path1, path2 ) );
+```
