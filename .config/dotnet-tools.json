@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "isRoot": true,
+  "tools": {
+    "sign": {
+      "version": "0.9.1-beta.26622.4",
+      "commands": [
+        "sign"
+      ],
+      "rollForward": false
+    }
+  }
+}
