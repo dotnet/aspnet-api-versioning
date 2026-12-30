@@ -11,12 +11,12 @@
  </ItemGroup>
 
  <ItemGroup>
-  <PackageReference Include="Grpc.AspNetCore" Version="2.80.*" />
-  <PackageReference Include="Grpc.Tools" Version="2.80.*">
+  <PackageReference Include="Grpc.AspNetCore" Version="2.85.*" />
+  <PackageReference Include="Grpc.Tools" Version="2.85.*">
    <PrivateAssets>all</PrivateAssets>
    <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
   </PackageReference>
-  <PackageReference Include="Microsoft.AspNetCore.Grpc.JsonTranscoding" Version="10.0.*" />
+  <PackageReference Include="Microsoft.AspNetCore.Grpc.JsonTranscoding" Version="$(DotNetReleasePackageVersion)" />
  </ItemGroup>
 
  <ItemGroup>

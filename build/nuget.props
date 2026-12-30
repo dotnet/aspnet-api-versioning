@@ -43,7 +43,7 @@
  </PropertyGroup>
 
  <ItemGroup Label="SourceLink" Condition=" '$(IsAnalyzer)' != 'true' ">
-  <PackageReference Include="Microsoft.SourceLink.GitHub" Version="11.0.0-*" PrivateAssets="All"/>
+  <PackageReference Include="Microsoft.SourceLink.GitHub" Version="11.0.*" PrivateAssets="All"/>
  </ItemGroup>
 
 </Project>

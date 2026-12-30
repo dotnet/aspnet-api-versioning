@@ -1,1 +1,1 @@
-﻿Fixed exploring partial OData APIs concurrently [Issue #1241](https://github.com/dotnet/aspnet-api-versioning/issues/1241)
+﻿

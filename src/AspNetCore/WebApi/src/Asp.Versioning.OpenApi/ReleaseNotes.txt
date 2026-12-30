@@ -1,2 +1,1 @@
-﻿Fixed generating documents when PublishAot is enabled [Issue #1226](https://github.com/dotnet/aspnet-api-versioning/issues/1226)
-Fixed AddOpenApi failing in natively compiled applications
+﻿

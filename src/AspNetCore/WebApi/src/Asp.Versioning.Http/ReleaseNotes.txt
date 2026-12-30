@@ -1,3 +1,1 @@
-﻿Reduced memory used by the route table [Issue #1247](https://github.com/dotnet/aspnet-api-versioning/issues/1247)
-Fixed when AV0013 reports a missing AddMvc [Issue #1234](https://github.com/dotnet/aspnet-api-versioning/issues/1234)
-Fixed false reports from AV0031 when AddOpenApi is used
+﻿

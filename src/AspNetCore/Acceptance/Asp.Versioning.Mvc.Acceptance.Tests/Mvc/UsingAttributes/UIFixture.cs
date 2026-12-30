@@ -13,8 +13,9 @@ public class UIFixture : HttpServerFixture
     {
         partManager.FeatureProviders.Add( (IApplicationFeatureProvider) FilteredControllerTypes );
         partManager.ApplicationParts.Add( new AssemblyPart( GetType().Assembly ) );
+        partManager.ApplicationParts.Add( new CompiledRazorAssemblyPart( GetType().Assembly ) );
     }
 
     protected override void OnConfigureServices( IServiceCollection services ) =>
-        services.AddControllersWithViews().AddRazorRuntimeCompilation();
+        services.AddControllersWithViews();
 }
