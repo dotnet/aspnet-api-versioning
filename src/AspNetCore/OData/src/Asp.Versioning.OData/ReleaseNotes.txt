@@ -1,1 +1,1 @@
-﻿Bump patched version due to transitive dependency
+﻿Fixed the service root for versioned $batch requests [Issue #1244](https://github.com/dotnet/aspnet-api-versioning/issues/1244)
