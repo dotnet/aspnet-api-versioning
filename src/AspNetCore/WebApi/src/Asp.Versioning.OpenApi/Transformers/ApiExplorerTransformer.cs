@@ -54,7 +54,7 @@ public class ApiExplorerTransformer :
         if ( context.ParameterDescription?.DefaultValue is string value )
         {
             schema.Enum ??= new List<JsonNode>(1);
-            schema.Enum.Add( JsonNode.Parse( $"\"{value}\"" )! );
+            schema.Enum.Add( JsonValue.Create( value ) );
         }
 
         return Task.CompletedTask;
@@ -370,7 +370,7 @@ public class ApiExplorerTransformer :
 
         if ( link.Languages.Count > 0 )
         {
-            obj["lang"] = new JsonArray( [.. link.Languages.Select( l => JsonNode.Parse( l.ToString() ) )] );
+            obj["lang"] = new JsonArray( [.. link.Languages.Select( l => JsonValue.Create( l.ToString() ) )] );
         }
 
         foreach ( var (key, value) in link.Extensions )

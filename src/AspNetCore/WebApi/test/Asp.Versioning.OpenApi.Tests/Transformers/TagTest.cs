@@ -194,6 +194,61 @@ public class TagTest
             .Be( $"Manages inventory.\n\nQuantities are updated nightly. {Sunset}" );
     }
 
+    [Theory]
+    [InlineData( "en" )]
+    [InlineData( "en", "fr-CA" )]
+    public async Task link_extension_should_include_languages( params string[] languages )
+    {
+        // arrange
+        await using var app = await NewApplicationAsync(
+            options =>
+            {
+                var link = options.Policies.Sunset( 1.0 ).Link( "http://tempuri.org/sunset" );
+
+                foreach ( var language in languages )
+                {
+                    link.Language( language );
+                }
+            },
+            MapCoreAndOther );
+
+        // act
+        var document = await GetDocumentAsync( app );
+
+        // assert
+        document["x-api-versioning"]!["links"]![0]!["lang"]!.AsArray()
+            .Select( language => language!.GetValue<string>() )
+            .Should()
+            .Equal( languages );
+    }
+
+    [Fact]
+    public async Task parameter_should_include_default_value_with_special_characters()
+    {
+        // arrange
+        await using var app = await NewApplicationAsync(
+            _ => { },
+            app =>
+            {
+                var api = app.NewVersionedApi( "Core" );
+
+                api.MapGet( "/path", ( string value = @"C:\temp" ) => value ).HasApiVersion( 1.0 );
+                api.MapGet( "/quote", ( string value = "\"a\"" ) => value ).HasApiVersion( 1.0 );
+            } );
+
+        // act
+        var document = await GetDocumentAsync( app );
+
+        // assert
+        DefaultValue( document, "/path" ).Should().Be( @"C:\temp" );
+        DefaultValue( document, "/quote" ).Should().Be( "\"a\"" );
+
+        static string DefaultValue( JsonNode document, string path ) =>
+            document["paths"]![path]!["get"]!["parameters"]!.AsArray()
+                .Single( parameter => parameter!["name"]!.GetValue<string>() == "value" )!["schema"]!["enum"]![0]!
+                .GetValue<string>();
+    }
+
     private static void MapCoreAndOther( WebApplication app )
     {
         var core = app.NewVersionedApi( "Core" );
