@@ -19,6 +19,7 @@ internal sealed class VersionedModelMetadata : DelegatingModelMetadata
 {
     private readonly IAnnotation<MemberInfo, ApiVersionRange> annotations;
     private readonly ApiVersion apiVersion;
+    private readonly IModelMetadataProvider provider;
     private IReadOnlyDictionary<object, object>? additionalValues;
     private ModelPropertyCollection? properties;
     private ModelMetadata? elementMetadata;
@@ -27,18 +28,21 @@ internal sealed class VersionedModelMetadata : DelegatingModelMetadata
     internal VersionedModelMetadata(
         ModelMetadata inner,
         IAnnotation<MemberInfo, ApiVersionRange> annotations,
-        ApiVersion apiVersion )
-        : this( inner, NewIdentity( inner ), annotations, apiVersion ) { }
+        ApiVersion apiVersion,
+        IModelMetadataProvider provider )
+        : this( inner, NewIdentity( inner ), annotations, apiVersion, provider ) { }
 
     private VersionedModelMetadata(
         ModelMetadata inner,
         ModelMetadataIdentity identity,
         IAnnotation<MemberInfo, ApiVersionRange> annotations,
-        ApiVersion apiVersion )
+        ApiVersion apiVersion,
+        IModelMetadataProvider provider )
         : base( inner, identity )
     {
         this.annotations = annotations;
         this.apiVersion = apiVersion;
+        this.provider = provider;
     }
 
     /// <inheritdoc />
@@ -58,7 +62,7 @@ internal sealed class VersionedModelMetadata : DelegatingModelMetadata
             if ( !elementMetadataResolved )
             {
                 elementMetadataResolved = true;
-                elementMetadata = Wrap( Inner.ElementMetadata );
+                elementMetadata = Wrap( Inner.GetElementMetadata( provider ) );
             }
 
             return elementMetadata;
@@ -141,8 +145,8 @@ internal sealed class VersionedModelMetadata : DelegatingModelMetadata
 
             // a type with no members of its own has nothing to filter. leaving it alone keeps it out of the set
             // of types that report an authoritative member list
-            { Properties.Count: 0, ElementMetadata: null } simple => simple,
+            { } simple when simple.HasNoMembers( provider ) => simple,
 
-            _ => new VersionedModelMetadata( metadata, annotations, apiVersion ),
+            _ => new VersionedModelMetadata( metadata, annotations, apiVersion, provider ),
         };
 }

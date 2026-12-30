@@ -144,6 +144,7 @@
     <Project Path="src/AspNetCore/WebApi/test/Asp.Versioning.Http.Tests/Asp.Versioning.Http.Tests.csproj" />
     <Project Path="src/AspNetCore/WebApi/test/Asp.Versioning.Mvc.ApiExplorer.Tests/Asp.Versioning.Mvc.ApiExplorer.Tests.csproj" />
     <Project Path="src/AspNetCore/WebApi/test/Asp.Versioning.Mvc.Tests/Asp.Versioning.Mvc.Tests.csproj" />
+    <Project Path="src/AspNetCore/WebApi/test/Asp.Versioning.OpenApi.Aot.Tests/Asp.Versioning.OpenApi.Aot.Tests.csproj" />
     <Project Path="src/AspNetCore/WebApi/test/Asp.Versioning.OpenApi.Tests/Asp.Versioning.OpenApi.Tests.csproj" />
   </Folder>
   <Folder Name="/src/Client/" />
