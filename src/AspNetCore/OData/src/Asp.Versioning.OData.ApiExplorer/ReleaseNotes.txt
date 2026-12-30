@@ -1,2 +1,1 @@
-﻿Fixed exploring partial OData APIs concurrently [Issue #1241](https://github.com/dotnet/aspnet-api-versioning/issues/1241)
-Fixed ad hoc OData metadata being added to actions when exploring APIs
+﻿Bump patched version due to transitive dependency
