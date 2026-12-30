@@ -1,6 +1,2 @@
-﻿Added API-specific policies and XML Comments to tags [Issue #1235](https://github.com/dotnet/aspnet-api-versioning/issues/1235)
-Added property examples from XML Comments [Issue #1236](https://github.com/dotnet/aspnet-api-versioning/issues/1236)
-Fixed XML Comments for unbound route parameters [Issue #1246](https://github.com/dotnet/aspnet-api-versioning/issues/1246)
-Fixed creating schemas from transformers at build time [Issue #1227](https://github.com/dotnet/aspnet-api-versioning/issues/1227)
-Fixed race condition when documents are requested concurrently [Issue #1228](https://github.com/dotnet/aspnet-api-versioning/issues/1228)
-Fixed invalid JSON from policy link languages and parameter default values
+﻿Fixed generating documents when PublishAot is enabled [Issue #1226](https://github.com/dotnet/aspnet-api-versioning/issues/1226)
+Fixed AddOpenApi failing in natively compiled applications

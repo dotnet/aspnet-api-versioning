@@ -1,1 +1,1 @@
-﻿Bump patched version due to transitive dependency
+﻿Fixed exploring APIs when PublishAot is enabled [Issue #1226](https://github.com/dotnet/aspnet-api-versioning/issues/1226)
