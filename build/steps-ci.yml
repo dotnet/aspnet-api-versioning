@@ -31,3 +31,6 @@ steps:
   inputs:
     codeCoverageTool: Cobertura
     summaryFileLocation: $(System.DefaultWorkingDirectory)/**/*.cobertura.xml
+
+- pwsh: ./build/test-native-aot.ps1 -Configuration ${{ parameters.configuration }}
+  displayName: Test Native AOT
